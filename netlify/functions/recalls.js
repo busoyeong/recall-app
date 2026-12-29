@@ -20,34 +20,29 @@ exports.handler = async function (event) {
     };
   }
 
+  const isCertNum = /^(HU|SU|HH|SH|CB|YU|ZU|XU|R-)/i.test(keyword);
+
+  async function fetchJson(url) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    try {
+      const res = await fetch(url, { headers, signal: controller.signal });
+      return await res.json();
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   try {
-    // 인증번호(certNum) 조회와 모델명(model) 조회를 동시에 실행
-    const urls = [
-      `https://www.safetykorea.kr/openapi/api/cert/certificationList.json?conditionKey=certNum&conditionValue=${encodeURIComponent(keyword)}`,
-      `https://www.safetykorea.kr/openapi/api/cert/certificationList.json?conditionKey=model&conditionValue=${encodeURIComponent(keyword)}`,
-      `https://www.safetykorea.kr/openapi/api/recall/recallList.json?conditionKey=certNum&conditionValue=${encodeURIComponent(keyword)}`,
-      `https://www.safetykorea.kr/openapi/api/recall/recallList.json?conditionKey=model&conditionValue=${encodeURIComponent(keyword)}`,
-    ];
+    // Safety Korea 공식 파라미터는 conditionKey=certNum 또는 model (또는 productName)
+    const key = isCertNum ? "certNum" : "model";
 
-    const results = await Promise.allSettled(
-      urls.map((u) => fetch(u, { headers }).then((r) => r.json()))
-    );
-
-    const getData = (res) =>
-      res.status === "fulfilled" && Array.isArray(res.value?.resultData)
-        ? res.value.resultData
-        : [];
-
-    // 중복 제거 (certUid / recallUid 기준)
-    const certMap = new Map();
-    [...getData(results[0]), ...getData(results[1])].forEach((item) => {
-      if (item?.certUid) certMap.set(item.certUid, item);
-    });
-
-    const recallMap = new Map();
-    [...getData(results[2]), ...getData(results[3])].forEach((item) => {
-      if (item?.recallUid) recallMap.set(item.recallUid, item);
-    });
+    const [certRes, recallRes] = await Promise.all([
+      fetchJson(`https://www.safetykorea.kr/openapi/api/cert/certificationList.json?conditionKey=${key}&conditionValue=${encodeURIComponent(keyword)}`),
+      fetchJson(`https://www.safetykorea.kr/openapi/api/recall/recallList.json?conditionKey=${key}&conditionValue=${encodeURIComponent(keyword)}`),
+    ]);
 
     return {
       statusCode: 200,
@@ -58,8 +53,9 @@ exports.handler = async function (event) {
       body: JSON.stringify({
         ok: true,
         query: keyword,
-        certList: Array.from(certMap.values()),
-        recallList: Array.from(recallMap.values()),
+        searchType: key,
+        certList: Array.isArray(certRes?.resultData) ? certRes.resultData : [],
+        recallList: Array.isArray(recallRes?.resultData) ? recallRes.resultData : [],
       }),
     };
   } catch (err) {
