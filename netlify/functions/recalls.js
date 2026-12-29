@@ -9,14 +9,45 @@ exports.handler = async function (event) {
 
   const headers = { AuthKey: KEYS.safetyKorea };
 
-  try {
-    const skCertUrl = `https://www.safetykorea.kr/openapi/api/cert/certificationList.json?conditionKey=certNum&conditionValue=${encodeURIComponent(keyword)}`;
-    const skRecallUrl = `https://www.safetykorea.kr/openapi/api/recall/recallList.json?conditionKey=certNum&conditionValue=${encodeURIComponent(keyword)}`;
+  if (!keyword) {
+    return {
+      statusCode: 200,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Access-Control-Allow-Origin": "*",
+      },
+      body: JSON.stringify({ ok: true, query: "", certList: [], recallList: [] }),
+    };
+  }
 
-    const [certRes, recallRes] = await Promise.all([
-      fetch(skCertUrl, { headers }).then((r) => r.json()),
-      fetch(skRecallUrl, { headers }).then((r) => r.json()),
-    ]);
+  try {
+    // 인증번호(certNum) 조회와 모델명(model) 조회를 동시에 실행
+    const urls = [
+      `https://www.safetykorea.kr/openapi/api/cert/certificationList.json?conditionKey=certNum&conditionValue=${encodeURIComponent(keyword)}`,
+      `https://www.safetykorea.kr/openapi/api/cert/certificationList.json?conditionKey=model&conditionValue=${encodeURIComponent(keyword)}`,
+      `https://www.safetykorea.kr/openapi/api/recall/recallList.json?conditionKey=certNum&conditionValue=${encodeURIComponent(keyword)}`,
+      `https://www.safetykorea.kr/openapi/api/recall/recallList.json?conditionKey=model&conditionValue=${encodeURIComponent(keyword)}`,
+    ];
+
+    const results = await Promise.allSettled(
+      urls.map((u) => fetch(u, { headers }).then((r) => r.json()))
+    );
+
+    const getData = (res) =>
+      res.status === "fulfilled" && Array.isArray(res.value?.resultData)
+        ? res.value.resultData
+        : [];
+
+    // 중복 제거 (certUid / recallUid 기준)
+    const certMap = new Map();
+    [...getData(results[0]), ...getData(results[1])].forEach((item) => {
+      if (item?.certUid) certMap.set(item.certUid, item);
+    });
+
+    const recallMap = new Map();
+    [...getData(results[2]), ...getData(results[3])].forEach((item) => {
+      if (item?.recallUid) recallMap.set(item.recallUid, item);
+    });
 
     return {
       statusCode: 200,
@@ -27,8 +58,8 @@ exports.handler = async function (event) {
       body: JSON.stringify({
         ok: true,
         query: keyword,
-        certList: certRes?.resultData || [],
-        recallList: recallRes?.resultData || [],
+        certList: Array.from(certMap.values()),
+        recallList: Array.from(recallMap.values()),
       }),
     };
   } catch (err) {
