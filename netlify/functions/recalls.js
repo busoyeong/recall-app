@@ -20,11 +20,13 @@ exports.handler = async function (event) {
     };
   }
 
-  const isCertNum = /^(HU|SU|HH|SH|CB|YU|ZU|XU|R-)/i.test(keyword);
+  // 영문, 숫자, 한글만 남기고 소문자로 변환 (하이픈, 공백 무시하고 유연하게 검색)
+  const norm = (str) => String(str || "").toLowerCase().replace(/[^a-z0-9가-힣]/g, "");
+  const normQuery = norm(keyword);
 
   async function fetchJson(url) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6000);
+    const timer = setTimeout(() => controller.abort(), 7000);
     try {
       const res = await fetch(url, { headers, signal: controller.signal });
       return await res.json();
@@ -36,13 +38,48 @@ exports.handler = async function (event) {
   }
 
   try {
-    // Safety Korea 공식 파라미터는 conditionKey=certNum 또는 model (또는 productName)
-    const key = isCertNum ? "certNum" : "model";
+    // 1. 인증번호 조회 (정확 매칭용)
+    const certUrl = `https://www.safetykorea.kr/openapi/api/cert/certificationList.json?conditionKey=certNum&conditionValue=${encodeURIComponent(keyword)}`;
+    // 2. 리콜 목록 전체(최근 500건)를 가져와서 우리 서버가 직접 모델명/인증번호/제품명/브랜드 전체 검색
+    const recallAllUrl = `https://www.safetykorea.kr/openapi/api/recall/recallList.json?pageSize=500&page=1`;
+    // 3. 혹시 500건 밖에 있을 오래된 인증번호 리콜 대비용 직통 조회
+    const recallDirectUrl = `https://www.safetykorea.kr/openapi/api/recall/recallList.json?conditionKey=certNum&conditionValue=${encodeURIComponent(keyword)}`;
 
-    const [certRes, recallRes] = await Promise.all([
-      fetchJson(`https://www.safetykorea.kr/openapi/api/cert/certificationList.json?conditionKey=${key}&conditionValue=${encodeURIComponent(keyword)}`),
-      fetchJson(`https://www.safetykorea.kr/openapi/api/recall/recallList.json?conditionKey=${key}&conditionValue=${encodeURIComponent(keyword)}`),
+    const [certRes, recallAllRes, recallDirectRes] = await Promise.all([
+      fetchJson(certUrl),
+      fetchJson(recallAllUrl),
+      fetchJson(recallDirectUrl),
     ]);
+
+    const certList = Array.isArray(certRes?.resultData) ? certRes.resultData : [];
+
+    // 리콜 데이터 합치기 & 중복 제거
+    const recallMap = new Map();
+    const allRecalls = Array.isArray(recallAllRes?.resultData) ? recallAllRes.resultData : [];
+    const directRecalls = Array.isArray(recallDirectRes?.resultData) ? recallDirectRes.resultData : [];
+
+    // 직통 조회 결과는 무조건 포함
+    directRecalls.forEach((item) => {
+      if (item?.recallUid) recallMap.set(item.recallUid, item);
+    });
+
+    // 최근 리콜 목록에서 모델명, 인증번호, 제품명, 브랜드, 사업자명 어디에든 검색어가 들어가면 포함
+    allRecalls.forEach((item) => {
+      if (!item?.recallUid) return;
+      const targetText = norm([
+        item.recallModelName,
+        item.certNum,
+        item.recallProductName,
+        item.recallBrandName,
+        item.recallCmpnyName,
+        item.productItemName,
+        item.barcodeNum,
+      ].join(" "));
+
+      if (targetText.includes(normQuery)) {
+        recallMap.set(item.recallUid, item);
+      }
+    });
 
     return {
       statusCode: 200,
@@ -53,9 +90,8 @@ exports.handler = async function (event) {
       body: JSON.stringify({
         ok: true,
         query: keyword,
-        searchType: key,
-        certList: Array.isArray(certRes?.resultData) ? certRes.resultData : [],
-        recallList: Array.isArray(recallRes?.resultData) ? recallRes.resultData : [],
+        certList,
+        recallList: Array.from(recallMap.values()),
       }),
     };
   } catch (err) {
