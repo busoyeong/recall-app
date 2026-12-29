@@ -802,16 +802,16 @@
         saveState();
       }
 
-      // 1. 로컬 recalls-db.json에서 초고속 검색 (모델명/한글명/인증번호/브랜드명/업체명/품목명 전체)
+      // 1. 로컬 recalls-db.json에서 초고속 검색 (품목명/모델명/브랜드명/인증번호/사업자명 전체)
       const localDb = await loadLocalRecallDb();
       const localMatches = qNorm
         ? localDb.filter((item) => {
             const target = norm([
-              item.model || item.recallModelName,
-              item.certNum,
-              item.product || item.recallProductName,
-              item.brand || item.recallBrandName,
-              item.company || item.recallCmpnyName,
+              item.model || item.recallModelName || item.modelName,
+              item.certNum || item.recallCertNum,
+              item.product || item.recallProductName || item.productName,
+              item.brand || item.recallBrandName || item.brandName,
+              item.company || item.recallCmpnyName || item.makerName || item.importerName,
             ].join(' '));
             return target.includes(qNorm);
           })
@@ -846,16 +846,20 @@
         const ar = apiRecalls[0] || null;
         const c = apiCerts[0] || null;
 
-        const productName = lr?.product || ar?.recallProductName || c?.productName || query;
-        const modelName = lr?.model || ar?.recallModelName || c?.modelName || '-';
-        const certNo = lr?.certNum || ar?.certNum || c?.certNum || query;
-        const manufacturer = lr?.company || ar?.recallCmpnyName || c?.makerName || c?.importerName || '-';
-        const brandName = lr?.brand || ar?.recallBrandName || '';
-        const tel = lr?.tel || ar?.recallInqryTel || '';
-        const recallType = lr?.type || ar?.recallTypeName || '리콜 정보 확인됨';
-        const pubDate = lr?.date || ar?.publishDate || '';
-        const harm = lr?.harm || ar?.harmDscr || '';
-        const action = lr?.action || ar?.publishActionDscr || '';
+        const productName = lr?.product || lr?.recallProductName || ar?.recallProductName || c?.productName || query;
+        const modelName = lr?.model || lr?.recallModelName || ar?.recallModelName || c?.modelName || '-';
+        const certNo = lr?.certNum || lr?.recallCertNum || ar?.certNum || c?.certNum || query;
+        const manufacturer = lr?.company || lr?.recallCmpnyName || ar?.recallCmpnyName || c?.makerName || c?.importerName || '-';
+        const brandName = lr?.brand || lr?.recallBrandName || ar?.recallBrandName || '';
+        const tel = lr?.tel || lr?.recallInqryTel || ar?.recallInqryTel || '';
+        const recallType = lr?.type || lr?.recallTypeName || ar?.recallTypeName || '리콜 정보 확인됨';
+        const pubDate = lr?.date || lr?.publishDate || ar?.publishDate || '';
+        const harm = lr?.harm || lr?.harmDscr || ar?.harmDscr || '';
+        const action = lr?.action || lr?.publishActionDscr || ar?.publishActionDscr || '';
+        const recallUid = lr?.recallUid || ar?.recallUid || '';
+        const safetyKoreaUrl = recallUid
+          ? `https://www.safetykorea.kr/release/itemRecallDetail?recallUid=${encodeURIComponent(recallUid)}`
+          : `https://www.safetykorea.kr/release/itemRecall`;
         const certState = c?.certState || (hasRecall ? '리콜 대상' : '확인됨');
 
         window.__lastApiLookup = {
@@ -871,7 +875,7 @@
         const isWished = state.wishlist.some((w) => w.certNo === certNo);
 
         const formatDate = (d) =>
-          d && d.length === 8 ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : d || '';
+          d && String(d).length === 8 ? `${String(d).slice(0, 4)}-${String(d).slice(4, 6)}-${String(d).slice(6, 8)}` : d || '';
 
         const recallBoxHtml = hasRecall
           ? `
@@ -884,10 +888,15 @@
                 <span class="text-[11px] text-rose-500 font-semibold">${formatDate(pubDate)}</span>
               </div>
               ${brandName ? `<div class="text-slate-700"><strong>브랜드:</strong> ${brandName}</div>` : ''}
-              ${tel ? `<div class="text-slate-700"><strong>문의처:</strong> ${manufacturer} (${tel})</div>` : ''}
+              ${manufacturer !== '-' ? `<div class="text-slate-700"><strong>사업자/제조사:</strong> ${manufacturer}${tel ? ` (${tel})` : ''}</div>` : ''}
               ${harm ? `<div class="text-slate-700 leading-relaxed whitespace-pre-line"><strong>위해내용:</strong> ${harm.trim()}</div>` : ''}
-              ${action ? `<div class="text-emerald-800 font-semibold leading-relaxed whitespace-pre-line pt-1 border-t border-rose-200/70">${action.trim()}</div>` : ''}
+              ${action ? `<div class="text-emerald-800 font-semibold leading-relaxed whitespace-pre-line pt-1 border-t border-rose-200/70"><strong>조치사항:</strong> ${action.trim()}</div>` : ''}
               ${localMatches.length > 1 ? `<div class="text-rose-600 font-semibold pt-1 border-t border-rose-200/70">※ 관련 리콜 건 총 ${localMatches.length}건 검색됨</div>` : ''}
+              <a href="${safetyKoreaUrl}" target="_blank" rel="noopener noreferrer"
+                class="mt-2 w-full py-2.5 px-3 rounded-xl bg-white border border-rose-300 text-rose-700 hover:bg-rose-100 text-[12px] font-bold flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                공식 공표문 · 사진 보기 (Safety Korea)
+              </a>
             </div>
           `
           : `
