@@ -23,7 +23,14 @@ jobs:
       - name: Safety Korea 리콜 데이터 수집
         env:
           SAFETY_KOREA_KEY: ${{ secrets.SAFETY_KOREA_KEY }}
-        run: node scripts/fetch-recalls.js
+        run: |
+          echo "=== curl 테스트 시작 ==="
+          curl -v -H "AuthKey: ${SAFETY_KOREA_KEY:-1754ced6-6fca-4848-aa50-d572125348ed}" \
+            -H "User-Agent: Mozilla/5.0" \
+            "https://www.safetykorea.kr/openapi/api/recall/recallList.json?page=1&pageSize=10" \
+            --max-time 15 | head -c 1000
+          echo ""
+          echo "=== curl 테스트 끝 ==="
 
       - name: 변경 사항 저장 (recalls-db.json)
         run: |
