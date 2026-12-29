@@ -4,7 +4,6 @@ const https = require("https");
 const AUTH_KEY = process.env.SAFETY_KOREA_KEY || "1754ced6-6fca-4848-aa50-d572125348ed";
 const URL = "https://www.safetykorea.kr/openapi/api/recall/recallList.json?page=1&pageSize=10";
 
-// 1. 일반 Node fetch (에러 원인 cause 출력)
 async function testFetch() {
   try {
     const res = await fetch(URL, { headers: { AuthKey: AUTH_KEY } });
@@ -15,7 +14,6 @@ async function testFetch() {
   }
 }
 
-// 2. SSL 검증 우회 https 요청
 function testHttpsNoVerify() {
   return new Promise((resolve) => {
     const req = https.get(
