@@ -1,6 +1,6 @@
 // netlify/functions/recalls.js
 
-export async function handler(event) {
+exports.handler = async function (event) {
   const keyword = (event.queryStringParameters?.q || "").trim();
 
   // 환경변수에 넣어두고 쓰는 걸 권장하지만, 테스트용으로 바로 확인 가능하게 구성
