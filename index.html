@@ -769,7 +769,7 @@
       performKcLookup(q);
     }
 
-    async function performKcLookup(query) {
+async function performKcLookup(query) {
       const q = query.toLowerCase().replace(/\s+/g, '');
       const container = document.getElementById('kc-result-container');
       container.classList.remove('hidden');
@@ -784,16 +784,125 @@
         saveState();
       }
 
+      // 1. 실제 Netlify 서버리스 함수 (Safety Korea API) 호출
+      let apiCerts = [];
+      let apiRecalls = [];
+      let apiOk = false;
+
       try {
         const res = await fetch(`/.netlify/functions/recalls?q=${encodeURIComponent(query)}`);
         if (res.ok) {
           const data = await res.json();
-          if (data.ok && data.safetyKorea) {
-            console.log('실제 API 응답:', data);
+          if (data.ok) {
+            apiOk = true;
+            apiCerts = Array.isArray(data.certList) ? data.certList : [];
+            apiRecalls = Array.isArray(data.recallList) ? data.recallList : [];
           }
         }
-      } catch (e) {}
+      } catch (e) {
+        console.error('API fetch error:', e);
+      }
 
+      // 2. 실제 API 결과가 있을 경우 -> 실제 정부 데이터 카드 표시
+      if (apiOk && (apiCerts.length > 0 || apiRecalls.length > 0)) {
+        const c = apiCerts[0] || null;
+        const r = apiRecalls[0] || null;
+
+        const productName = r?.recallProductName || c?.productName || query;
+        const modelName = r?.recallModelName || c?.modelName || '-';
+        const certNo = r?.certNum || c?.certNum || query;
+        const manufacturer = r?.recallCmpnyName || c?.makerName || c?.importerName || '-';
+        const isRecalled = apiRecalls.length > 0;
+        const certState = c?.certState || (isRecalled ? '리콜 대상' : '확인됨');
+
+        // 찜 / 내 가전 등록 버튼이 동작하도록 임시 캐시에 저장
+        window.__lastApiLookup = {
+          certNo,
+          status: isRecalled ? '리콜' : certState,
+          productName,
+          model: modelName,
+          manufacturer,
+          icon: isRecalled ? 'alert-triangle' : 'shield-check',
+          color: isRecalled ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600',
+        };
+
+        const isWished = state.wishlist.some((w) => w.certNo === certNo);
+
+        const recallBoxHtml = isRecalled
+          ? `
+            <div class="mt-3 rounded-2xl bg-rose-50 border border-rose-200 p-3.5 space-y-2 text-[12px]">
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-rose-700 flex items-center gap-1">
+                  <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                  ${r.recallTypeName || '리콜 정보 확인됨'}
+                </span>
+                <span class="text-[11px] text-rose-500 font-semibold">${r.publishDate ? `${r.publishDate.slice(0,4)}-${r.publishDate.slice(4,6)}-${r.publishDate.slice(6,8)}` : ''}</span>
+              </div>
+              ${r.recallBrandName ? `<div class="text-slate-700"><strong>브랜드:</strong> ${r.recallBrandName}</div>` : ''}
+              ${r.recallInqryTel ? `<div class="text-slate-700"><strong>문의처:</strong> ${r.recallCmpnyName || ''} (${r.recallInqryTel})</div>` : ''}
+              ${r.harmDscr ? `<div class="text-slate-700 leading-relaxed whitespace-pre-line"><strong>위해내용:</strong> ${r.harmDscr.trim()}</div>` : ''}
+              ${r.publishActionDscr ? `<div class="text-emerald-800 font-semibold leading-relaxed whitespace-pre-line pt-1 border-t border-rose-200/70">${r.publishActionDscr.trim()}</div>` : ''}
+            </div>
+          `
+          : `
+            <div class="mt-3 rounded-2xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-[12px] font-semibold text-emerald-700 flex items-center gap-1.5">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+              현재 Safety Korea에 등록된 리콜 이력이 없습니다.
+            </div>
+          `;
+
+        const extraCertHtml =
+          apiCerts.length > 0
+            ? `<div class="mt-2.5 text-[11px] text-slate-500 bg-slate-50 rounded-xl px-3 py-2 space-y-0.5">
+                <div><strong>인증기관:</strong> ${c.certOrganName || '-'}</div>
+                <div><strong>인증상태:</strong> ${c.certState || '-'} (${c.certDate ? `${c.certDate.slice(0,4)}-${c.certDate.slice(4,6)}-${c.certDate.slice(6,8)}` : '-'})</div>
+                ${apiCerts.length > 1 ? `<div class="text-royal-600 font-semibold pt-0.5">※ 동일 번호 인증 이력 총 ${apiCerts.length}건 확인됨</div>` : ''}
+              </div>`
+            : '';
+
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl p-4 shadow-card border ${isRecalled ? 'border-rose-300' : 'border-emerald-200'}">
+            <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${isRecalled ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                ${isRecalled ? '⚠️ 리콜 주의' : `인증상태: ${certState}`}
+              </span>
+              <span class="text-[11px] font-bold text-royal-600 bg-royal-50 px-2 py-0.5 rounded-md">Safety Korea 실시간</span>
+            </div>
+
+            <div class="flex items-center gap-3.5 py-3">
+              <div class="w-14 h-14 rounded-2xl ${window.__lastApiLookup.color} flex items-center justify-center shrink-0">
+                <i data-lucide="${window.__lastApiLookup.icon}" class="w-7 h-7"></i>
+              </div>
+              <div class="min-w-0 flex-1 space-y-0.5 text-[12px]">
+                <div class="text-[15px] font-bold text-slate-900 truncate">${productName}</div>
+                <div class="text-slate-600">모델명: <strong class="text-slate-800">${modelName}</strong></div>
+                <div class="text-slate-600">인증번호: <strong class="text-slate-800">${certNo}</strong></div>
+                <div class="text-slate-500">제조/수입: ${manufacturer}</div>
+              </div>
+            </div>
+
+            ${extraCertHtml}
+            ${recallBoxHtml}
+
+            <div class="grid grid-cols-2 gap-2 mt-3.5">
+              <button onclick="toggleWishFromApi()" class="py-2.5 rounded-2xl border ${isWished ? 'border-pink-300 bg-pink-50 text-pink-600' : 'border-slate-200 text-slate-700 hover:bg-slate-50'} text-[12px] font-bold flex items-center justify-center gap-1 transition active:scale-95">
+                <i data-lucide="heart" class="w-4 h-4 ${isWished ? 'fill-pink-500 text-pink-500' : ''}"></i>
+                ${isWished ? '찜 완료' : '즐겨찾기(찜)'}
+              </button>
+              <button onclick="openRegisterFromApi()" class="py-2.5 rounded-2xl bg-royal-500 hover:bg-royal-600 text-white text-[12px] font-bold flex items-center justify-center gap-1 shadow-sm transition active:scale-95">
+                <i data-lucide="plus" class="w-4 h-4"></i> 내 가전으로 등록
+              </button>
+            </div>
+            <button onclick="closeKcResult()" class="w-full mt-2 py-1.5 rounded-xl text-[12px] font-medium text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition">
+              닫기
+            </button>
+          </div>`;
+        lucide.createIcons();
+        container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        return;
+      }
+
+      // 3. 실제 API에 없으면 기존 샘플 DB에서 fallback 조회
       const foundKc = KC_DATABASE.find(
         (item) =>
           item.certNo.toLowerCase().replace(/\s+/g, '').includes(q) ||
@@ -829,7 +938,7 @@
               </button>
             </div>
             <p class="text-[12px] text-slate-600 mt-2 leading-relaxed">
-              <strong>"${query}"</strong>에 대한 공식 KC DB 결과가 없습니다. 번호 오타를 확인하거나 공급자적합성확인 대상인지 체크해 보세요.
+              <strong>"${query}"</strong>에 대한 Safety Korea 인증·리콜 결과가 없습니다. 번호 오타를 확인하거나 공급자적합성확인 대상인지 체크해 보세요.
             </p>
             <div class="mt-3 flex gap-2">
               <button onclick="openAddApplianceModal({ certNo: '${query}' })" class="flex-1 py-2 rounded-xl bg-royal-50 text-royal-600 text-[12px] font-bold">직접 등록하기</button>
@@ -849,7 +958,7 @@
             <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${isValid ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
               인증상태: ${found.status}
             </span>
-            <span class="text-[12px] font-black text-royal-600 bg-royal-50 px-2 py-0.5 rounded-md">KC</span>
+            <span class="text-[12px] font-black text-royal-600 bg-royal-50 px-2 py-0.5 rounded-md">KC (샘플)</span>
           </div>
 
           <div class="flex items-center gap-3.5 py-3.5">
@@ -881,7 +990,42 @@
       container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
-    function closeKcResult() {
+    function toggleWishFromApi() {
+      const item = window.__lastApiLookup;
+      if (!item) return;
+      const idx = state.wishlist.findIndex((w) => w.certNo === item.certNo);
+      if (idx > -1) {
+        state.wishlist.splice(idx, 1);
+        showToast('찜 목록에서 해제했습니다.');
+      } else {
+        state.wishlist.unshift({
+          id: 'wish-' + Date.now(),
+          productName: item.productName,
+          model: item.model,
+          certNo: item.certNo,
+          status: item.status,
+          manufacturer: item.manufacturer,
+          memo: '실시간 조회 후 찜한 제품',
+          icon: item.icon,
+          color: item.color,
+        });
+        showToast('찜 완료! 내 가전 → 찜 탭에 저장됐어요.');
+      }
+      saveState();
+      performKcLookup(item.certNo);
+    }
+
+    function openRegisterFromApi() {
+      const item = window.__lastApiLookup;
+      if (!item) return;
+      openAddApplianceModal({
+        name: item.productName,
+        model: item.model,
+        certNo: item.certNo,
+        icon: item.icon,
+        color: item.color,
+      });
+    }    function closeKcResult() {
       const c = document.getElementById('kc-result-container');
       c.classList.add('hidden');
       c.innerHTML = '';
