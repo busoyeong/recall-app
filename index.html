@@ -774,7 +774,7 @@
     async function loadLocalRecallDb() {
       if (__localRecallDb) return __localRecallDb;
       try {
-        const res = await fetch('/recalls-db.json?t=' + Date.now());
+        const res = await fetch('./recalls-db.json?t=' + Date.now());
         if (res.ok) {
           const data = await res.json();
           __localRecallDb = Array.isArray(data?.items) ? data.items : [];
@@ -802,16 +802,16 @@
         saveState();
       }
 
-      // 1. 로컬 recalls-db.json에서 초고속 검색 (모델명/한글명/인증번호/브랜드/업체명 전체)
+      // 1. 로컬 recalls-db.json에서 초고속 검색 (모델명/한글명/인증번호/브랜드명/업체명/품목명 전체)
       const localDb = await loadLocalRecallDb();
       const localMatches = qNorm
         ? localDb.filter((item) => {
             const target = norm([
-              item.model,
+              item.model || item.recallModelName,
               item.certNum,
-              item.product,
-              item.brand,
-              item.company,
+              item.product || item.recallProductName,
+              item.brand || item.recallBrandName,
+              item.company || item.recallCmpnyName,
             ].join(' '));
             return target.includes(qNorm);
           })
