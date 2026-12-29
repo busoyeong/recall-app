@@ -23,17 +23,7 @@ jobs:
       - name: Safety Korea 리콜 데이터 수집
         env:
           SAFETY_KOREA_KEY: ${{ secrets.SAFETY_KOREA_KEY }}
-        run: |
-          KEY="${SAFETY_KOREA_KEY:-1754ced6-6fca-4848-aa50-d572125348ed}"
-          echo "=== 1. 파라미터 없음 ==="
-          curl -s -H "AuthKey: $KEY" "https://www.safetykorea.kr/openapi/api/recall/recallList.json" | head -c 300
-          echo ""
-          echo "=== 2. conditionKey=recallProductName ==="
-          curl -s -H "AuthKey: $KEY" "https://www.safetykorea.kr/openapi/api/recall/recallList.json?conditionKey=recallProductName&conditionValue=%EC%A0%84%EA%B8%B0" | head -c 300
-          echo ""
-          echo "=== 3. conditionKey=certNum ==="
-          curl -s -H "AuthKey: $KEY" "https://www.safetykorea.kr/openapi/api/recall/recallList.json?conditionKey=certNum&conditionValue=HH072173-25007" | head -c 300
-          echo ""
+        run: node scripts/fetch-recalls.js
 
       - name: 변경 사항 저장 (recalls-db.json)
         run: |
