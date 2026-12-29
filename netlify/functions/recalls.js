@@ -1,4 +1,4 @@
-// netlify/functions/recalls.js
+// netlify/functions/recalls.js (응답 원문 확인용)
 
 exports.handler = async function (event) {
   const keyword = (event.queryStringParameters?.q || "").trim();
@@ -10,44 +10,49 @@ exports.handler = async function (event) {
     safetyKorea: process.env.SAFETY_KOREA_KEY || "1754ced6-6fca-4848-aa50-d572125348ed",
   };
 
-  try {
-    const skUrl = `https://www.safetykorea.kr/openapi/api/recall/recallList.json?AuthKey=${encodeURIComponent(
-      KEYS.safetyKorea
-    )}&conditionKey=model&conditionValue=${encodeURIComponent(keyword)}`;
-
-    const c24Base = "https://www.consumer.go.kr/openapi/recall/contents/index.do";
-    const urls = [
-      `${c24Base}?serviceKey=${encodeURIComponent(KEYS.industrial)}&pageNo=1&cntPerPage=50`,
-      `${c24Base}?serviceKey=${encodeURIComponent(KEYS.overseas)}&pageNo=1&cntPerPage=50`,
-      `${c24Base}?serviceKey=${encodeURIComponent(KEYS.chem)}&pageNo=1&cntPerPage=50`,
-    ];
-
-    const responses = await Promise.allSettled([
-      fetch(skUrl).then((r) => r.json()),
-      ...urls.map((u) => fetch(u).then((r) => r.json())),
-    ]);
-
-    return {
-      statusCode: 200,
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        "Access-Control-Allow-Origin": "*",
-      },
-      body: JSON.stringify({
-        ok: true,
-        query: keyword,
-        safetyKorea: responses[0].status === "fulfilled" ? responses[0].value : null,
-        consumer24: {
-          industrial: responses[1].status === "fulfilled" ? responses[1].value : null,
-          overseas: responses[2].status === "fulfilled" ? responses[2].value : null,
-          chem: responses[3].status === "fulfilled" ? responses[3].value : null,
-        },
-      }),
-    };
-  } catch (err) {
-    return {
-      statusCode: 500,
-      body: JSON.stringify({ ok: false, error: err.message }),
-    };
+  async function safeFetch(url, headers = {}) {
+    try {
+      const res = await fetch(url, { headers });
+      const text = await res.text();
+      return {
+        status: res.status,
+        preview: text.slice(0, 500),
+      };
+    } catch (e) {
+      return { error: e.message };
+    }
   }
+
+  // 1. Safety Korea: 헤더에 AuthKey를 넣는 방식 테스트
+  const skCertUrl = `https://www.safetykorea.kr/openapi/api/cert/certificationList.json?conditionKey=certNum&conditionValue=${encodeURIComponent(keyword)}`;
+  const skRecallUrl = `https://www.safetykorea.kr/openapi/api/recall/recallList.json?conditionKey=model&conditionValue=${encodeURIComponent(keyword)}`;
+
+  // 2. 소비자24 3종: 응답 원문(XML/HTML/JSON) 확인
+  const c24Base = "https://www.consumer.go.kr/openapi/recall/contents/index.do";
+  const [skCert, skRecall, c24Ind, c24Over, c24Chem] = await Promise.all([
+    safeFetch(skCertUrl, { AuthKey: KEYS.safetyKorea }),
+    safeFetch(skRecallUrl, { AuthKey: KEYS.safetyKorea }),
+    safeFetch(`${c24Base}?serviceKey=${encodeURIComponent(KEYS.industrial)}&pageNo=1&cntPerPage=5`),
+    safeFetch(`${c24Base}?serviceKey=${encodeURIComponent(KEYS.overseas)}&pageNo=1&cntPerPage=5`),
+    safeFetch(`${c24Base}?serviceKey=${encodeURIComponent(KEYS.chem)}&pageNo=1&cntPerPage=5`),
+  ]);
+
+  return {
+    statusCode: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Access-Control-Allow-Origin": "*",
+    },
+    body: JSON.stringify({
+      ok: true,
+      query: keyword,
+      skCert,
+      skRecall,
+      consumer24: {
+        industrial: c24Ind,
+        overseas: c24Over,
+        chem: c24Chem,
+      },
+    }),
+  };
 };
