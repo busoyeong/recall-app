@@ -3,1894 +3,613 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>리콜입니까 - KC인증·리콜·내 가전 수첩</title>
+  <title>리콜입니까 — 실시간 KC·리콜 조회</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Noto Sans KR & Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Tesseract.js (브라우저 기반 경량 OCR) -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
-          fontFamily: {
-            sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
-          },
           colors: {
-            royal: {
-              50: '#EFF6FF',
-              100: '#DBEAFE',
-              500: '#2563EB',
-              600: '#1D4ED8',
-              700: '#1E40AF',
-            },
-          },
-          boxShadow: {
-            card: '0 10px 28px -8px rgba(37, 99, 235, 0.20)',
-            soft: '0 4px 16px -4px rgba(15, 23, 42, 0.07)',
-            phone: '0 24px 60px -12px rgba(30, 41, 59, 0.24)',
-          },
-        },
-      },
-    };
+            emeraldMain: '#10B981',
+            emeraldDark: '#059669',
+            emeraldSoft: '#ECFDF5',
+            recallRed: '#E11D48',
+            recallSoft: '#FFF1F2',
+          }
+        }
+      }
+    }
   </script>
   <style>
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
     body {
-      background: linear-gradient(135deg, #e0e7ff 0%, #f3e8ff 50%, #e0f2fe 100%);
-      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+      background-color: #F4FBF8;
+      color: #111827;
+      -webkit-tap-highlight-color: transparent;
     }
-
-    .app-bg {
-      background: linear-gradient(180deg, #ede9fe 0%, #e0f2fe 26%, #f8fafc 58%, #f8fafc 100%);
-    }
-
-    @keyframes scanLine {
-      0% { top: 10%; opacity: 0.9; }
-      50% { top: 86%; opacity: 1; }
-      100% { top: 10%; opacity: 0.9; }
-    }
-    .animate-scan {
-      animation: scanLine 1.7s ease-in-out infinite;
-    }
-
-    @keyframes slideUp {
-      from { transform: translateY(100%); opacity: 0.2; }
-      to { transform: translateY(0); opacity: 1; }
-    }
-    .animate-slide-up {
-      animation: slideUp 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+    .safe-bottom {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
     }
   </style>
 </head>
-<body class="flex items-center justify-center sm:py-6 px-0 sm:px-4 font-sans text-slate-800 antialiased">
-
-  <!-- 모바일 프레임 (max-width: 430px) -->
-  <div class="relative w-full max-w-[430px] h-screen sm:h-[856px] app-bg sm:rounded-[36px] sm:border-[6px] sm:border-white shadow-phone flex flex-col overflow-hidden">
-
+<body class="min-h-screen flex justify-center">
+  <div class="w-full max-w-md bg-white min-h-screen shadow-sm flex flex-col relative pb-20">
     <!-- 상단 헤더 -->
-    <header class="flex items-center justify-between px-5 pt-4 pb-3 bg-white/65 backdrop-blur-md border-b border-indigo-100/60 shrink-0 z-20">
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-royal-500 to-royal-700 flex items-center justify-center text-white shadow-sm">
-          <i data-lucide="shield-check" class="w-4.5 h-4.5"></i>
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-emerald-100 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-xl bg-emeraldMain text-white flex items-center justify-center font-bold text-sm shadow-sm">
+          리콜
         </div>
         <div>
-          <h1 class="text-[18px] font-extrabold tracking-tight text-slate-900 leading-none">리콜입니까</h1>
-          <p class="text-[10px] font-medium text-royal-600 mt-0.5">KC인증 · 리콜 · 하루 사용 비용</p>
+          <h1 class="text-base font-bold text-gray-900 leading-tight">리콜입니까</h1>
+          <p class="text-[11px] text-emeraldDark font-medium">Safety Korea 실시간 API 조회</p>
         </div>
       </div>
-      <div class="flex items-center gap-1">
-        <button onclick="openRecentModal()" title="최근 조회 기록" class="p-2 rounded-full hover:bg-white/80 text-slate-600 transition active:scale-95">
-          <i data-lucide="history" class="w-5 h-5"></i>
-        </button>
-        <button onclick="openSettingsModal()" title="설정" class="p-2 rounded-full hover:bg-white/80 text-slate-600 transition active:scale-95">
-          <i data-lucide="settings" class="w-5 h-5"></i>
-        </button>
-      </div>
+      <span class="text-[11px] px-2 py-1 rounded-full bg-emeraldSoft text-emeraldDark font-semibold">
+        실시간
+      </span>
     </header>
 
-    <!-- 메인 스크롤 영역 -->
-    <main id="main-scroll" class="flex-1 overflow-y-auto no-scrollbar pb-24">
-
-      <!-- ==================== TAB 1: 조회 (홈) ==================== -->
-      <section id="tab-home" class="px-4 pt-4 space-y-4">
-
-        <!-- 2단 요약 카드 -->
-        <div class="rounded-3xl bg-gradient-to-br from-royal-500 via-royal-600 to-indigo-700 text-white p-4 shadow-card relative overflow-hidden">
-          <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-white/10 blur-md"></div>
-          <div class="absolute -left-10 -bottom-10 w-28 h-28 rounded-full bg-sky-300/20 blur-md"></div>
-          <div class="relative z-10">
-            <div class="flex items-center justify-between mb-3">
-              <span class="inline-flex items-center gap-1.5 text-[11px] font-medium bg-white/15 px-2.5 py-1 rounded-full">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
-                우리 집 안전 요약
-              </span>
-              <button onclick="switchTab('my', 'owned')" class="text-[11px] font-medium text-blue-100 hover:text-white flex items-center gap-0.5 transition">
-                내 가전 보기 <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
-              </button>
-            </div>
-            <div class="grid grid-cols-2 gap-2.5">
-              <button onclick="switchTab('my', 'owned')" class="text-left bg-white/12 hover:bg-white/20 transition rounded-2xl p-3 border border-white/15 active:scale-[0.98]">
-                <div class="text-[11px] text-blue-100 font-medium">보유 가전 · 알림</div>
-                <div class="flex items-baseline gap-1 mt-1">
-                  <span id="home-owned-count" class="text-2xl font-bold leading-none">3</span>
-                  <span class="text-xs text-blue-100">대 보유</span>
-                </div>
-                <div id="home-alert-count" class="text-[11px] text-amber-200 font-medium mt-1.5">관리 알림 0건 설정됨</div>
-              </button>
-              <button onclick="switchTab('recall')" class="text-left bg-white/12 hover:bg-white/20 transition rounded-2xl p-3 border border-white/15 active:scale-[0.98]">
-                <div class="text-[11px] text-blue-100 font-medium">리콜 안전 상태</div>
-                <div id="home-recall-status" class="text-[16px] font-bold text-emerald-200 mt-1.5 flex items-center gap-1">
-                  <i data-lucide="check-circle-2" class="w-4 h-4"></i> 모두 안전
-                </div>
-                <div id="home-recall-total" class="text-[11px] text-blue-100 font-medium mt-1.5">최신 리콜 6건 수집됨</div>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- KC인증번호 검색 카드 -->
-        <div class="bg-white rounded-3xl p-4 shadow-soft border border-white">
-          <div class="flex items-center justify-between mb-2">
-            <h2 class="text-[15px] font-bold text-slate-900">KC인증번호 · 모델명 조회</h2>
-            <button onclick="openOcrModal()" class="inline-flex items-center gap-1 text-[11px] font-bold text-royal-600 bg-royal-50 hover:bg-royal-100 px-2.5 py-1 rounded-full transition active:scale-95">
-              <i data-lucide="camera" class="w-3.5 h-3.5"></i> 라벨 촬영(OCR)
-            </button>
-          </div>
-
-          <form onsubmit="handleKcSearch(event)" class="flex items-center gap-2">
-            <div class="relative flex-1">
-              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-              <input
-                id="kc-search-input"
-                type="text"
-                placeholder="인증번호 또는 모델명 입력"
-                class="w-full pl-9 pr-14 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-royal-500/25 focus:border-royal-500 transition"
-              />
-              <button type="button" onclick="pasteFromClipboard()" class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-500 bg-white border border-slate-200 px-2 py-1 rounded-lg hover:bg-slate-50 active:scale-95">
-                붙여넣기
-              </button>
-            </div>
-            <button type="submit" class="px-4 py-2.5 rounded-2xl bg-royal-500 hover:bg-royal-600 text-white text-sm font-bold shadow-sm transition active:scale-95 shrink-0">
+    <!-- 메인 컨텐츠 영역 -->
+    <main class="flex-1 px-4 pt-4">
+      <!-- [탭 1] 조회 -->
+      <section id="tab-search" class="space-y-4">
+        <!-- 검색 카드 -->
+        <div class="bg-emeraldSoft/70 border border-emerald-200 rounded-2xl p-3.5 space-y-2.5">
+          <label for="search-input" class="block text-xs font-semibold text-emeraldDark">
+            품목명 · 모델명 · 브랜드 · 사업자명 · 인증번호
+          </label>
+          <div class="flex gap-2">
+            <input
+              id="search-input"
+              type="text"
+              placeholder="예: 전기요, MRB-75, HH072173-25007"
+              class="flex-1 min-w-0 bg-white border border-emerald-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emeraldMain"
+            />
+            <button
+              id="search-btn"
+              class="shrink-0 bg-emeraldMain hover:bg-emeraldDark active:scale-95 text-white font-semibold text-sm px-4 rounded-xl transition"
+            >
               조회
             </button>
-          </form>
+          </div>
 
-          <!-- 샘플 1-클릭 칩 -->
-          <div class="flex flex-wrap items-center gap-1.5 mt-3">
-            <span class="text-[11px] text-slate-400 mr-0.5">샘플:</span>
-            <button onclick="quickSearch('HU10234-21002')" class="text-[11px] px-2.5 py-1 rounded-full bg-royal-50 text-royal-600 hover:bg-royal-100 font-medium transition">HU10234-21002</button>
-            <button onclick="quickSearch('SU07123-19001')" class="text-[11px] px-2.5 py-1 rounded-full bg-royal-50 text-royal-600 hover:bg-royal-100 font-medium transition">SU07123-19001</button>
-            <button onclick="quickSearch('R-R-abc-123')" class="text-[11px] px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 hover:bg-rose-100 font-medium transition">R-R-abc-123</button>
+          <!-- OCR 라벨 촬영 버튼 -->
+          <div class="flex items-center gap-2">
+            <label
+              for="ocr-file-input"
+              class="flex-1 cursor-pointer bg-white border border-emerald-300 hover:bg-emeraldSoft text-emeraldDark text-xs font-semibold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+              </svg>
+              라벨 촬영 / 사진으로 자동 입력 (OCR)
+            </label>
+            <input id="ocr-file-input" type="file" accept="image/*" capture="environment" class="hidden" />
+          </div>
+
+          <!-- OCR 상태 / 오인식 수정 안내 -->
+          <div id="ocr-status" class="hidden text-xs bg-white border border-emerald-200 rounded-xl p-2.5 text-gray-700 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span id="ocr-status-text" class="font-medium text-emeraldDark">라벨 텍스트 분석 중...</span>
+              <span id="ocr-progress" class="text-[11px] text-gray-500">0%</span>
+            </div>
+            <div id="ocr-candidates" class="hidden flex flex-wrap gap-1.5 pt-1"></div>
           </div>
         </div>
 
-        <!-- 조회 결과 카드 -->
-        <div id="kc-result-container" class="hidden"></div>
-
-        <!-- 원형 아이콘 3x2 퀵 메뉴 그리드 -->
-        <div class="bg-white rounded-3xl p-4 shadow-soft border border-white">
-          <h3 class="text-[13px] font-bold text-slate-700 mb-3.5 px-1">자주 찾는 안전 메뉴</h3>
-          <div class="grid grid-cols-3 gap-y-4 gap-x-2 text-center">
-            <button onclick="focusKcSearch()" class="flex flex-col items-center gap-1.5 group active:scale-95 transition">
-              <div class="w-[52px] h-[52px] rounded-full bg-gradient-to-br from-blue-50 to-blue-100 text-royal-600 flex items-center justify-center shadow-sm group-hover:from-royal-500 group-hover:to-royal-700 group-hover:text-white transition">
-                <i data-lucide="search-check" class="w-5 h-5"></i>
-              </div>
-              <span class="text-[12px] font-semibold text-slate-700">KC인증 조회</span>
-            </button>
-
-            <button onclick="switchTab('recall')" class="flex flex-col items-center gap-1.5 group active:scale-95 transition">
-              <div class="w-[52px] h-[52px] rounded-full bg-gradient-to-br from-rose-50 to-orange-100 text-rose-500 flex items-center justify-center shadow-sm group-hover:from-rose-500 group-hover:to-orange-500 group-hover:text-white transition">
-                <i data-lucide="megaphone" class="w-5 h-5"></i>
-              </div>
-              <span class="text-[12px] font-semibold text-slate-700">리콜 피드</span>
-            </button>
-
-            <button onclick="openAddApplianceModal()" class="flex flex-col items-center gap-1.5 group active:scale-95 transition">
-              <div class="w-[52px] h-[52px] rounded-full bg-gradient-to-br from-emerald-50 to-teal-100 text-emerald-600 flex items-center justify-center shadow-sm group-hover:from-emerald-500 group-hover:to-teal-600 group-hover:text-white transition">
-                <i data-lucide="plus-circle" class="w-5 h-5"></i>
-              </div>
-              <span class="text-[12px] font-semibold text-slate-700">내 가전 등록</span>
-            </button>
-
-            <button onclick="openDisposalModal()" class="flex flex-col items-center gap-1.5 group active:scale-95 transition">
-              <div class="w-[52px] h-[52px] rounded-full bg-gradient-to-br from-amber-50 to-yellow-100 text-amber-600 flex items-center justify-center shadow-sm group-hover:from-amber-500 group-hover:to-yellow-500 group-hover:text-white transition">
-                <i data-lucide="recycle" class="w-5 h-5"></i>
-              </div>
-              <span class="text-[12px] font-semibold text-slate-700">폐가전 수거</span>
-            </button>
-
-            <button onclick="switchTab('my', 'wishlist')" class="flex flex-col items-center gap-1.5 group active:scale-95 transition">
-              <div class="w-[52px] h-[52px] rounded-full bg-gradient-to-br from-pink-50 to-rose-100 text-pink-500 flex items-center justify-center shadow-sm group-hover:from-pink-500 group-hover:to-rose-500 group-hover:text-white transition">
-                <i data-lucide="heart" class="w-5 h-5"></i>
-              </div>
-              <span class="text-[12px] font-semibold text-slate-700">찜 목록</span>
-            </button>
-
-            <button onclick="openDailyCostCalcModal()" class="flex flex-col items-center gap-1.5 group active:scale-95 transition">
-              <div class="w-[52px] h-[52px] rounded-full bg-gradient-to-br from-violet-50 to-indigo-100 text-violet-600 flex items-center justify-center shadow-sm group-hover:from-violet-500 group-hover:to-indigo-600 group-hover:text-white transition">
-                <i data-lucide="calculator" class="w-5 h-5"></i>
-              </div>
-              <span class="text-[12px] font-semibold text-slate-700">하루 비용 계산</span>
-            </button>
-          </div>
+        <!-- 결과 상태 요약 -->
+        <div id="search-summary" class="hidden text-xs px-1 flex items-center justify-between text-gray-600">
+          <span id="search-summary-text"></span>
+          <a
+            href="https://www.safetykorea.kr/release/certificationSearch"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-emeraldDark underline font-medium"
+          >
+            제품안전정보센터 →
+          </a>
         </div>
 
-        <!-- 안내 배너 -->
-        <button onclick="openOcrModal()" class="w-full text-left rounded-2xl bg-gradient-to-r from-indigo-50 via-purple-50 to-sky-50 border border-indigo-100/80 p-3.5 flex items-center justify-between hover:border-indigo-200 transition active:scale-[0.99]">
-          <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-white text-royal-600 flex items-center justify-center shadow-sm">
-              <i data-lucide="scan-line" class="w-4.5 h-4.5"></i>
-            </div>
-            <div>
-              <div class="text-[13px] font-bold text-slate-800">제품 라벨을 찍어 바로 확인하세요</div>
-              <div class="text-[11px] text-slate-500">OCR 시뮬레이션으로 인증번호를 자동 추출합니다.</div>
-            </div>
+        <!-- 검색 결과 리스트 -->
+        <div id="search-results" class="space-y-3 pb-4">
+          <div class="text-center py-10 px-4 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+            <p class="text-sm font-semibold text-gray-700">실시간 리콜 여부를 조회하세요</p>
+            <p class="text-xs text-gray-500 mt-1">
+              검색어 공백·하이픈·대소문자는 자동으로 무시되며<br/>
+              KC 인증번호나 모델명을 촬영해 바로 조회할 수 있습니다.
+            </p>
           </div>
-          <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
-        </button>
-      </section>
-
-      <!-- ==================== TAB 2: 정부 리콜 피드 ==================== -->
-      <section id="tab-recall" class="hidden px-4 pt-4 space-y-3.5">
-        <div class="bg-white rounded-3xl p-4 shadow-soft border border-white space-y-3">
-          <div class="flex items-center justify-between">
-            <div>
-              <h2 class="text-[16px] font-bold text-slate-900">정부 리콜 정보 피드</h2>
-              <p class="text-[11px] text-slate-500 mt-0.5">소비자24 · 제품안전정보센터 통합</p>
-            </div>
-            <span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-royal-50 text-royal-600">최신순</span>
-          </div>
-
-          <div class="relative">
-            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-            <input
-              id="recall-search-input"
-              type="text"
-              oninput="renderRecallList()"
-              placeholder="제품명, 모델명, 제조사 검색"
-              class="w-full pl-9 pr-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-royal-500/25 focus:border-royal-500"
-            />
-          </div>
-
-          <div id="recall-category-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
-        </div>
-
-        <div id="recall-list-container" class="space-y-2.5"></div>
-      </section>
-
-      <!-- ==================== TAB 3: 내 가전 수첩 ==================== -->
-      <section id="tab-my" class="hidden px-4 pt-4 space-y-3.5">
-
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="bg-white rounded-3xl p-3.5 shadow-soft border border-white">
-            <div class="text-[11px] font-medium text-slate-500">보유 중 가전</div>
-            <div class="flex items-baseline gap-1 mt-1">
-              <span id="my-summary-owned" class="text-2xl font-extrabold text-slate-900">0</span>
-              <span class="text-xs font-medium text-slate-500">개</span>
-            </div>
-            <div id="my-summary-recall" class="text-[11px] font-semibold text-emerald-600 mt-1.5 flex items-center gap-1">
-              <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> 리콜 매칭 없음
-            </div>
-          </div>
-          <button onclick="openDailyCostCalcModal()" class="text-left bg-gradient-to-br from-royal-500 to-royal-700 hover:from-royal-600 hover:to-indigo-700 text-white rounded-3xl p-3.5 shadow-card transition active:scale-[0.98]">
-            <div class="text-[11px] font-medium text-blue-100 flex items-center justify-between">
-              <span>평균 하루 사용 비용</span>
-              <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-blue-200"></i>
-            </div>
-            <div class="flex items-baseline gap-1 mt-1">
-              <span id="my-summary-avg-cost" class="text-2xl font-extrabold">0</span>
-              <span class="text-xs font-medium text-blue-100">원/일</span>
-            </div>
-            <div id="my-summary-alerts" class="text-[11px] font-medium text-amber-200 mt-1.5">다가오는 알림 0건</div>
-          </button>
-        </div>
-
-        <div class="grid grid-cols-2 gap-1.5 bg-white p-1.5 rounded-2xl shadow-soft border border-white">
-          <button id="subtab-owned" onclick="setMySubTab('owned')" class="py-2 rounded-xl text-[13px] font-bold bg-royal-500 text-white shadow-sm transition">
-            보유 중 (<span id="owned-count-tab">0</span>)
-          </button>
-          <button id="subtab-wishlist" onclick="setMySubTab('wishlist')" class="py-2 rounded-xl text-[13px] font-bold text-slate-500 hover:bg-slate-50 transition">
-            찜·즐겨찾기 (<span id="wishlist-count-tab">0</span>)
-          </button>
-        </div>
-
-        <div id="my-owned-view" class="space-y-2.5">
-          <button onclick="openAddApplianceModal()" class="w-full py-3 rounded-2xl bg-white border-2 border-dashed border-royal-200 hover:border-royal-500 hover:bg-royal-50/40 text-royal-600 text-[13px] font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.99]">
-            <i data-lucide="plus-circle" class="w-4 h-4"></i> 새 가전 등록 (구매일·가격 기록)
-          </button>
-          <div id="owned-list-container" class="space-y-2.5"></div>
-        </div>
-
-        <div id="my-wishlist-view" class="hidden space-y-2.5">
-          <div id="wishlist-list-container" class="space-y-2.5"></div>
         </div>
       </section>
 
+      <!-- [탭 2] 리콜 (최신 공표 목록) -->
+      <section id="tab-recent" class="hidden space-y-3 pb-4">
+        <div class="flex items-center justify-between px-1">
+          <div>
+            <h2 class="text-sm font-bold text-gray-900">최신 공표 리콜</h2>
+            <p class="text-[11px] text-gray-500">Safety Korea 실시간 최신 데이터</p>
+          </div>
+          <button
+            id="refresh-recent-btn"
+            class="text-xs font-semibold text-emeraldDark bg-emeraldSoft border border-emerald-200 px-3 py-1.5 rounded-lg hover:bg-emerald-100"
+          >
+            새로고침
+          </button>
+        </div>
+        <div id="recent-results" class="space-y-3"></div>
+      </section>
+
+      <!-- [탭 3] 내 가전 (로컬 저장 목록) -->
+      <section id="tab-my" class="hidden space-y-3 pb-4">
+        <div class="px-1">
+          <h2 class="text-sm font-bold text-gray-900">내 가전 · 관심 제품</h2>
+          <p class="text-[11px] text-gray-500">등록한 제품을 탭하면 실시간으로 리콜 여부를 재조회합니다.</p>
+        </div>
+
+        <form id="my-add-form" class="bg-emeraldSoft/60 border border-emerald-200 rounded-2xl p-3 space-y-2">
+          <input
+            id="my-name-input"
+            type="text"
+            placeholder="별칭 (예: 안방 전기요)"
+            class="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emeraldMain"
+            required
+          />
+          <input
+            id="my-query-input"
+            type="text"
+            placeholder="모델명 또는 인증번호 (예: MRB-75)"
+            class="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emeraldMain"
+            required
+          />
+          <button
+            type="submit"
+            class="w-full bg-emeraldMain hover:bg-emeraldDark text-white text-sm font-semibold py-2.5 rounded-xl transition"
+          >
+            내 가전 등록
+          </button>
+        </form>
+
+        <div id="my-list" class="space-y-2.5"></div>
+      </section>
     </main>
 
-    <!-- 하단 고정 내비게이션 바 -->
-    <nav class="absolute bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-100 px-6 pt-2.5 pb-3.5 sm:pb-4 flex justify-around items-center z-20">
-      <button data-nav="home" onclick="switchTab('home')" class="nav-btn flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-royal-600 transition active:scale-95">
-        <i data-lucide="search" class="w-5 h-5"></i>
-        <span class="text-[11px] font-bold">조회</span>
+    <!-- 하단 탭 내비게이션 -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-emerald-100 flex justify-around py-2 safe-bottom z-30">
+      <button data-tab="search" class="tab-btn flex-1 flex flex-col items-center gap-0.5 text-emeraldDark font-bold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/>
+        </svg>
+        <span class="text-[11px]">조회</span>
       </button>
-      <button data-nav="recall" onclick="switchTab('recall')" class="nav-btn flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-slate-400 hover:text-slate-600 transition active:scale-95">
-        <i data-lucide="megaphone" class="w-5 h-5"></i>
-        <span class="text-[11px] font-medium">리콜</span>
+      <button data-tab="recent" class="tab-btn flex-1 flex flex-col items-center gap-0.5 text-gray-400 font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+        </svg>
+        <span class="text-[11px]">리콜</span>
       </button>
-      <button data-nav="my" onclick="switchTab('my')" class="nav-btn flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-slate-400 hover:text-slate-600 transition active:scale-95">
-        <i data-lucide="home" class="w-5 h-5"></i>
-        <span class="text-[11px] font-medium">내 가전</span>
+      <button data-tab="my" class="tab-btn flex-1 flex flex-col items-center gap-0.5 text-gray-400 font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 10l9-7 9 7v10a2 2 0 01-2 2H5a2 2 0 01-2-2V10z"/>
+        </svg>
+        <span class="text-[11px]">내 가전</span>
       </button>
     </nav>
-
-    <!-- 모달/바텀시트 컨테이너 -->
-    <div id="modal-backdrop" class="hidden absolute inset-0 bg-slate-900/50 backdrop-blur-[2px] z-40 flex items-end justify-center" onclick="handleBackdropClick(event)">
-      <div id="modal-content" class="w-full max-h-[90%] bg-white rounded-t-3xl p-5 overflow-y-auto no-scrollbar animate-slide-up shadow-2xl"></div>
-    </div>
-
-    <!-- 토스트 알림 -->
-    <div id="toast" class="pointer-events-none opacity-0 translate-y-3 transition-all duration-200 absolute bottom-20 left-1/2 -translate-x-1/2 z-50 bg-slate-900/92 text-white text-[12px] font-medium px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap"></div>
   </div>
 
   <script>
-    const TODAY_STR = '2026-12-23';
-    const STORAGE_KEY = 'recall_check_state_v1';
+    const API_URL = "/.netlify/functions/recalls";
+    const MY_STORAGE_KEY = "recall_ipnikka_my_items_v1";
 
-    const KC_DATABASE = [
-      {
-        certNo: 'HU10234-21002',
-        status: '적합',
-        productName: '초음파 가습기',
-        model: 'UH-300',
-        manufacturer: '(주)홈케어',
-        issueDate: '2024-09-12',
-        icon: 'droplets',
-        color: 'bg-sky-50 text-sky-600',
-      },
-      {
-        certNo: 'SU07123-19001',
-        status: '적합',
-        productName: '미니 무선 청소기',
-        model: 'VC-101',
-        manufacturer: '(주)클린라이프',
-        issueDate: '2023-05-19',
-        icon: 'wind',
-        color: 'bg-emerald-50 text-emerald-600',
-      },
-      {
-        certNo: 'R-R-abc-123',
-        status: '취소',
-        productName: '스마트 급속 충전 어댑터',
-        model: 'PD-65W-KR',
-        manufacturer: '글로벌파워(수입)',
-        issueDate: '2025-02-01',
-        icon: 'zap-off',
-        color: 'bg-rose-50 text-rose-600',
-      },
-      {
-        certNo: 'HU07999-24015',
-        status: '적합',
-        productName: '올스텐 대용량 에어프라이어',
-        model: 'AF-200',
-        manufacturer: '(주)키친플러스',
-        issueDate: '2025-11-04',
-        icon: 'flame',
-        color: 'bg-amber-50 text-amber-600',
-      },
-    ];
-
-    const RECALL_DATABASE = [
-      {
-        id: 'rc-1',
-        category: '가전/전기',
-        tag: '발화 위험',
-        tagStyle: 'bg-rose-100 text-rose-700',
-        productName: '초음파 가습기',
-        model: 'UH-202',
-        certNo: 'HU10200-20011',
-        manufacturer: '홈테크',
-        date: '2026-12-15',
-        reason: '내부 기판 과열로 인한 발화 및 연기 발생 가능성 확인',
-        action: '전량 무상 수리 또는 환불 조치',
-        source: '제품안전정보센터 (Safety Korea)',
-        sourceUrl: 'https://www.safetykorea.kr',
-        icon: 'droplets',
-        color: 'bg-sky-100 text-sky-600',
-      },
-      {
-        id: 'rc-2',
-        category: '유아/어린이',
-        tag: '유해물질 초과',
-        tagStyle: 'bg-amber-100 text-amber-800',
-        productName: '어린이 블록 완구 세트',
-        model: 'KT-105',
-        certNo: 'CB063R102-2401',
-        manufacturer: '키즈랑',
-        date: '2026-12-10',
-        reason: '프탈레이트계 가소제 및 납 함량 안전기준치 초과 검출',
-        action: '즉시 사용 중지 및 전액 환불',
-        source: '제품안전정보센터 (Safety Korea)',
-        sourceUrl: 'https://www.safetykorea.kr',
-        icon: 'blocks',
-        color: 'bg-amber-100 text-amber-600',
-      },
-      {
-        id: 'rc-3',
-        category: '가전/전기',
-        tag: '감전 위험',
-        tagStyle: 'bg-purple-100 text-purple-700',
-        productName: '고속 헤어드라이어',
-        model: 'HD-500',
-        certNo: 'SU07555-23009',
-        manufacturer: '뷰티에어',
-        date: '2026-12-03',
-        reason: '전원 코드 연결부 절연 미흡으로 감전 위험 존재',
-        action: '제품 무상 교환 및 수거',
-        source: '소비자24 (공정거래위원회)',
-        sourceUrl: 'https://www.consumer.go.kr',
-        icon: 'wind',
-        color: 'bg-purple-100 text-purple-600',
-      },
-      {
-        id: 'rc-4',
-        category: '생활용품',
-        tag: '파손 위험',
-        tagStyle: 'bg-orange-100 text-orange-700',
-        productName: '접이식 캠핑 의자',
-        model: 'CP-90',
-        certNo: '안전기준준수 대상',
-        manufacturer: '아웃도어코리아',
-        date: '2026-11-28',
-        reason: '프레임 연결부 강도 부족으로 착석 시 파손 우려',
-        action: '부품 무상 교체',
-        source: '소비자24 (공정거래위원회)',
-        sourceUrl: 'https://www.consumer.go.kr',
-        icon: 'armchair',
-        color: 'bg-emerald-100 text-emerald-600',
-      },
-      {
-        id: 'rc-5',
-        category: '식품',
-        tag: '알레르기 유발',
-        tagStyle: 'bg-rose-100 text-rose-700',
-        productName: '수입 초코 쿠키(240g)',
-        model: '유통기한 2027-05-12',
-        certNo: '식품안전나라 기준',
-        manufacturer: '(주)스위트임포트',
-        date: '2026-11-20',
-        reason: '알레르기 유발 물질(땅콩) 표시 누락',
-        action: '판매 중지 및 반품 회수',
-        source: '소비자24 · 식약처',
-        sourceUrl: 'https://www.consumer.go.kr',
-        icon: 'cookie',
-        color: 'bg-orange-100 text-orange-600',
-      },
-      {
-        id: 'rc-6',
-        category: '자동차',
-        tag: '제작결함',
-        tagStyle: 'bg-indigo-100 text-indigo-700',
-        productName: '전기차 충전 케이블 어댑터',
-        model: 'EV-22-KR',
-        certNo: 'R-R-EVX-2025',
-        manufacturer: '모빌리티솔루션',
-        date: '2026-11-11',
-        reason: '단자 접촉 불량으로 충전 중단 및 과열 가능성',
-        action: '공식 서비스센터 무상 교체',
-        source: '소비자24 (국토부)',
-        sourceUrl: 'https://www.consumer.go.kr',
-        icon: 'car',
-        color: 'bg-indigo-100 text-indigo-600',
-      },
-    ];
-
-    const RECALL_CATEGORIES = ['전체', '가전/전기', '유아/어린이', '생활용품', '식품', '자동차'];
-
-    const NOTIFY_TEMPLATES = [
-      { key: '14', label: '2주마다 세척', days: 14 },
-      { key: '30', label: '1달마다 필터', days: 30 },
-      { key: '90', label: '3달마다 필터', days: 90 },
-      { key: 'custom', label: '직접 입력', days: null },
-      { key: 'none', label: '알림 안 함', days: 0 },
-    ];
-
-    function createInitialState() {
-      return {
-        currentTab: 'home',
-        mySubTab: 'owned',
-        recallCategory: '전체',
-        recentSearches: ['HU10234-21002', 'R-R-abc-123'],
-        settings: {
-          recallAlert: true,
-          careAlert: true,
-        },
-        ownedAppliances: [
-          {
-            id: 'app-1',
-            name: '초음파 가습기 (안방)',
-            model: 'UH-300',
-            certNo: 'HU10234-21002',
-            buyDate: '2025-12-23',
-            price: 35000,
-            buyPlace: '쿠팡',
-            memo: '필터 없는 통세척 모델',
-            receiptAttached: true,
-            notifyLabel: '2주마다 세척',
-            notifyDays: 14,
-            icon: 'droplets',
-            color: 'bg-sky-50 text-sky-600',
-          },
-          {
-            id: 'app-2',
-            name: '가열식 가습기 (거실)',
-            model: 'ST-900',
-            certNo: 'HU10888-25004',
-            buyDate: '2026-09-14',
-            price: 299000,
-            buyPlace: '네이버 브랜드스토어',
-            memo: '스텐 내솥 구연산 세척 필요',
-            receiptAttached: false,
-            notifyLabel: '1달마다 필터',
-            notifyDays: 30,
-            icon: 'thermometer',
-            color: 'bg-rose-50 text-rose-500',
-          },
-          {
-            id: 'app-3',
-            name: '올스텐 에어프라이어',
-            model: 'AF-200',
-            certNo: 'HU07999-24015',
-            buyDate: '2025-07-01',
-            price: 119000,
-            buyPlace: '오늘의집',
-            memo: '바스켓 6L',
-            receiptAttached: false,
-            notifyLabel: '알림 안 함',
-            notifyDays: 0,
-            icon: 'flame',
-            color: 'bg-amber-50 text-amber-600',
-          },
-        ],
-        wishlist: [
-          {
-            id: 'wish-1',
-            productName: '스마트 급속 충전 어댑터',
-            model: 'PD-65W-KR',
-            certNo: 'R-R-abc-123',
-            status: '취소',
-            manufacturer: '글로벌파워(수입)',
-            memo: '인증 취소 상태! 구매 보류',
-            icon: 'zap-off',
-            color: 'bg-rose-50 text-rose-600',
-          },
-        ],
-      };
+    // XSS 방지용 이스케이프
+    function esc(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
     }
 
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.ownedAppliances)) return parsed;
-        }
-      } catch (e) {}
-      return createInitialState();
-    }
-
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {}
-    }
-
-    let state = loadState();
-
-    function calcDaysUsed(buyDateStr) {
-      if (!buyDateStr) return 1;
-      const start = new Date(buyDateStr + 'T00:00:00');
-      const today = new Date(TODAY_STR + 'T00:00:00');
-      const diffDays = Math.floor((today - start) / (1000 * 60 * 60 * 24));
-      return Math.max(1, diffDays);
-    }
-
-    function calcDailyCost(price, buyDateStr) {
-      const p = Number(String(price || 0).replace(/[^0-9]/g, ''));
-      const days = calcDaysUsed(buyDateStr);
-      const daily = p > 0 ? Math.round(p / days) : 0;
-      return { price: p, days, daily };
-    }
-
-    function formatWon(num) {
-      return Number(num || 0).toLocaleString('ko-KR');
-    }
-
-    function calcNextDday(buyDateStr, notifyDays) {
-      if (!notifyDays || notifyDays <= 0) return '';
-      const days = calcDaysUsed(buyDateStr);
-      const remain = notifyDays - (days % notifyDays);
-      return remain === notifyDays ? 'D-Day' : `D-${remain}`;
-    }
-
-    function calcWarrantyInfo(buyDateStr, warrantyMonths = 12) {
-      if (!buyDateStr) return { expireStr: '-', remainDays: 0, label: '미확인', isExpired: false, isSoon: false };
-      const start = new Date(buyDateStr + 'T00:00:00');
-      const expire = new Date(start);
-      expire.setMonth(expire.getMonth() + warrantyMonths);
-      const today = new Date(TODAY_STR + 'T00:00:00');
-      const remainDays = Math.ceil((expire - today) / (1000 * 60 * 60 * 24));
-      const y = expire.getFullYear();
-      const m = String(expire.getMonth() + 1).padStart(2, '0');
-      const d = String(expire.getDate()).padStart(2, '0');
-      const expireStr = `${y}-${m}-${d}`;
-      if (remainDays < 0) return { expireStr, remainDays, label: 'A/S 만료', isExpired: true, isSoon: false };
-      if (remainDays === 0) return { expireStr, remainDays, label: 'A/S 오늘 만료', isExpired: false, isSoon: true };
-      return { expireStr, remainDays, label: `A/S D-${remainDays}`, isExpired: false, isSoon: remainDays <= 30 };
-    }
-
-    function checkRecallMatch(model, certNo) {
-      const norm = (s) => (s || '').toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
-      const m = norm(model);
-      const c = norm(certNo);
-      return RECALL_DATABASE.find((r) => (m && norm(r.model) === m) || (c && norm(r.certNo) === c));
-    }
-
-    let toastTimer = null;
-    function showToast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.remove('opacity-0', 'translate-y-3');
-      el.classList.add('opacity-100', 'translate-y-0');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        el.classList.add('opacity-0', 'translate-y-3');
-        el.classList.remove('opacity-100', 'translate-y-0');
-      }, 2200);
-    }
-
-    function openModal(html) {
-      const backdrop = document.getElementById('modal-backdrop');
-      const content = document.getElementById('modal-content');
-      content.innerHTML = html;
-      backdrop.classList.remove('hidden');
-      if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        try { window.lucide.createIcons(); } catch (e) {}
+    // YYYYMMDD -> YYYY.MM.DD
+    function formatDate(raw) {
+      if (!raw) return "";
+      const digits = String(raw).replace(/\D/g, "");
+      if (digits.length === 8) {
+        return `${digits.slice(0, 4)}.${digits.slice(4, 6)}.${digits.slice(6, 8)}`;
       }
+      return String(raw);
     }
 
-    function closeModal() {
-      document.getElementById('modal-backdrop').classList.add('hidden');
+    // 값이 있을 때만 메타 행 생성 (1:1 실제 API 필드 매칭)
+    function metaRow(label, value) {
+      if (value === null || value === undefined || String(value).trim() === "") return "";
+      return `
+        <div class="flex gap-2 text-xs leading-relaxed">
+          <span class="w-20 shrink-0 text-gray-500 font-medium">${esc(label)}</span>
+          <span class="text-gray-900 break-all">${esc(value)}</span>
+        </div>
+      `;
     }
 
-    function handleBackdropClick(e) {
-      if (e.target.id === 'modal-backdrop') closeModal();
+    // 실제 Safety Korea 응답 필드와 1:1 매칭되는 리콜 카드 렌더링
+    function renderRecallCard(item) {
+      const title = item.recallProductName || item.productItemName || "품목명 미기재";
+      const typeBadge = item.recallTypeName || "리콜 정보";
+      const publishDate = formatDate(item.publishDate);
+      const period = (item.recallStaDate || item.recallEndDate)
+        ? `${formatDate(item.recallStaDate) || "-"} ~ ${formatDate(item.recallEndDate) || "-"}`
+        : "";
+
+      return `
+        <article class="bg-white border border-rose-200 rounded-2xl p-4 shadow-sm space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="space-y-1 min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold bg-recallSoft text-recallRed">
+                  ${esc(typeBadge)}
+                </span>
+                ${publishDate ? `<span class="text-[11px] text-gray-500">공표일 ${esc(publishDate)}</span>` : ""}
+              </div>
+              <h3 class="text-base font-bold text-gray-900 leading-snug break-words">${esc(title)}</h3>
+              ${item.recallBrandName ? `<p class="text-xs font-medium text-emeraldDark">${esc(item.recallBrandName)}</p>` : ""}
+            </div>
+            <span class="shrink-0 text-[10px] text-gray-400">#${esc(item.recallUid)}</span>
+          </div>
+
+          <div class="bg-gray-50 rounded-xl p-3 space-y-1.5">
+            ${metaRow("모델명", item.recallModelName)}
+            ${metaRow("인증번호", item.certNum)}
+            ${metaRow("바코드", item.barcodeNum)}
+            ${metaRow("카테고리", item.categoryName)}
+            ${metaRow("사업자명", item.recallCmpnyName)}
+            ${metaRow("사업자구분", item.recallCmpnyDivName)}
+            ${metaRow("사업자번호", item.recallCmpnySsn)}
+            ${metaRow("해외업체", item.recallFrgnCmpnyName)}
+            ${metaRow("제조사", item.makerName)}
+            ${metaRow("제조국", item.makerCntryName || item.makingCntryName)}
+            ${metaRow("리콜방법", item.recallMeans)}
+            ${metaRow("리콜기간", period)}
+            ${metaRow("문의전화", item.recallInqryTel)}
+          </div>
+
+          ${item.harmDscr ? `
+            <div class="bg-recallSoft/80 border border-rose-100 rounded-xl p-3 space-y-1">
+              <p class="text-[11px] font-bold text-recallRed">위해 내용</p>
+              <p class="text-xs text-gray-800 leading-relaxed whitespace-pre-line">${esc(item.harmDscr)}</p>
+            </div>
+          ` : ""}
+
+          ${item.accidentCaseDscr ? `
+            <div class="bg-amber-50 border border-amber-100 rounded-xl p-3 space-y-1">
+              <p class="text-[11px] font-bold text-amber-800">사고 사례</p>
+              <p class="text-xs text-gray-800 leading-relaxed whitespace-pre-line">${esc(item.accidentCaseDscr)}</p>
+            </div>
+          ` : ""}
+
+          ${item.publishActionDscr ? `
+            <div class="bg-emeraldSoft border border-emerald-100 rounded-xl p-3 space-y-1">
+              <p class="text-[11px] font-bold text-emeraldDark">조치 방법</p>
+              <p class="text-xs text-gray-800 leading-relaxed whitespace-pre-line">${esc(item.publishActionDscr)}</p>
+            </div>
+          ` : ""}
+        </article>
+      `;
     }
 
-    function switchTab(tab, subTab) {
-      state.currentTab = tab;
-      ['home', 'recall', 'my'].forEach((t) => {
-        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
-      });
-      document.querySelectorAll('.nav-btn').forEach((btn) => {
-        const active = btn.dataset.nav === tab;
-        btn.classList.toggle('text-royal-600', active);
-        btn.classList.toggle('text-slate-400', !active);
-        btn.querySelector('span').classList.toggle('font-bold', active);
-        btn.querySelector('span').classList.toggle('font-medium', !active);
-      });
-      if (tab === 'my' && subTab) setMySubTab(subTab);
-      else if (tab === 'my') renderMyTab();
-      else if (tab === 'recall') {
-        renderRecallChips();
-        renderRecallList();
-      }
-      updateSummaries();
-      document.getElementById('main-scroll').scrollTop = 0;
-      if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        try { window.lucide.createIcons(); } catch (e) {}
-      }
-    }
+    // 실시간 API 조회 함수
+    async function performSearch(rawQuery) {
+      const query = (rawQuery || "").trim();
+      const resultsEl = document.getElementById("search-results");
+      const summaryEl = document.getElementById("search-summary");
+      const summaryText = document.getElementById("search-summary-text");
 
-    function updateSummaries() {
-      const owned = state.ownedAppliances;
-      const ownedCount = owned.length;
-      const recallHits = owned.filter((a) => checkRecallMatch(a.model, a.certNo)).length;
-      const alertCount = owned.filter((a) => a.notifyDays && a.notifyDays > 0).length;
-      const avgDaily = ownedCount > 0 ? Math.round(owned.reduce((acc, a) => acc + calcDailyCost(a.price, a.buyDate).daily, 0) / ownedCount) : 0;
-
-      document.getElementById('home-owned-count').textContent = ownedCount;
-      document.getElementById('home-alert-count').textContent = `관리 알림 ${alertCount}건 설정됨`;
-      document.getElementById('home-recall-total').textContent = `최신 리콜 ${RECALL_DATABASE.length}건 수집됨`;
-      const homeRecallEl = document.getElementById('home-recall-status');
-      if (recallHits > 0) {
-        homeRecallEl.className = 'text-[16px] font-bold text-rose-200 mt-1.5 flex items-center gap-1';
-        homeRecallEl.innerHTML = `<i data-lucide="alert-triangle" class="w-4 h-4"></i> 주의 ${recallHits}건`;
-      } else {
-        homeRecallEl.className = 'text-[16px] font-bold text-emerald-200 mt-1.5 flex items-center gap-1';
-        homeRecallEl.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4"></i> 모두 안전`;
-      }
-
-      document.getElementById('my-summary-owned').textContent = ownedCount;
-      document.getElementById('my-summary-avg-cost').textContent = formatWon(avgDaily);
-      document.getElementById('my-summary-alerts').textContent = `다가오는 알림 ${alertCount}건`;
-      const myRecallEl = document.getElementById('my-summary-recall');
-      if (recallHits > 0) {
-        myRecallEl.className = 'text-[11px] font-semibold text-rose-600 mt-1.5 flex items-center gap-1';
-        myRecallEl.innerHTML = `<i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> 리콜 주의 ${recallHits}건`;
-      } else {
-        myRecallEl.className = 'text-[11px] font-semibold text-emerald-600 mt-1.5 flex items-center gap-1';
-        myRecallEl.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> 리콜 매칭 없음`;
-      }
-      if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        try { window.lucide.createIcons(); } catch (e) {}
-      }
-    }
-
-    function focusKcSearch() {
-      const input = document.getElementById('kc-search-input');
-      input.focus();
-      input.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-
-    async function pasteFromClipboard() {
-      try {
-        const text = await navigator.clipboard.readText();
-        if (text) {
-          document.getElementById('kc-search-input').value = text.trim();
-          showToast('클립보드 내용을 붙여넣었습니다.');
-        } else {
-          showToast('클립보드가 비어 있습니다.');
-        }
-      } catch {
-        document.getElementById('kc-search-input').value = 'HU10234-21002';
-        showToast('샘플 인증번호를 붙여넣었습니다.');
-      }
-    }
-
-    function quickSearch(code) {
-      document.getElementById('kc-search-input').value = code;
-      performKcLookup(code);
-    }
-
-    function handleKcSearch(e) {
-      e.preventDefault();
-      const q = document.getElementById('kc-search-input').value.trim();
-      if (!q) {
-        showToast('인증번호 또는 모델명을 입력해 주세요.');
+      if (!query) {
+        resultsEl.innerHTML = `
+          <div class="text-center py-8 px-4 bg-emeraldSoft/50 rounded-2xl text-xs text-emeraldDark font-medium">
+            품목명, 모델명, 브랜드, 사업자명 또는 KC 인증번호를 입력해 주세요.
+          </div>
+        `;
+        summaryEl.classList.add("hidden");
         return;
       }
-      performKcLookup(q);
-    }
 
-// 로컬 DB(recalls-db.json) 캐시
-    let __localRecallDb = null;
-    async function loadLocalRecallDb() {
-      if (__localRecallDb) return __localRecallDb;
+      resultsEl.innerHTML = `
+        <div class="text-center py-10 space-y-2">
+          <div class="w-7 h-7 mx-auto border-2 border-emeraldMain border-t-transparent rounded-full animate-spin"></div>
+          <p class="text-xs text-emeraldDark font-medium">Safety Korea 실시간 조회 중...</p>
+        </div>
+      `;
+
       try {
-        const res = await fetch('./recalls-db.json?t=' + Date.now());
-        if (res.ok) {
-          const data = await res.json();
-          __localRecallDb = Array.isArray(data?.items) ? data.items : [];
-          return __localRecallDb;
+        const res = await fetch(`${API_URL}?q=${encodeURIComponent(query)}`);
+        const data = await res.json();
+
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || "조회에 실패했습니다.");
         }
-      } catch (e) {
-        console.error('recalls-db.json load error:', e);
-      }
-      return [];
-    }
 
-    async function performKcLookup(query) {
-      const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
-      const qNorm = norm(query);
-      const container = document.getElementById('kc-result-container');
-      container.classList.remove('hidden');
-      container.innerHTML = `
-        <div class="bg-white rounded-3xl p-6 shadow-soft text-center text-sm text-slate-500">
-          리콜 DB · KC인증 정보를 조회 중입니다...
-        </div>`;
+        const items = Array.isArray(data.items) ? data.items : [];
+        summaryEl.classList.remove("hidden");
+        summaryText.textContent = `'${query}' 검색 결과 ${items.length}건`;
 
-      if (!state.recentSearches.includes(query)) {
-        state.recentSearches.unshift(query);
-        state.recentSearches = state.recentSearches.slice(0, 5);
-        saveState();
-      }
-
-      // 1. 로컬 recalls-db.json에서 초고속 검색 (품목명/모델명/브랜드명/인증번호/사업자명 전체)
-      const localDb = await loadLocalRecallDb();
-      const localMatches = qNorm
-        ? localDb.filter((item) => {
-            const target = norm([
-              item.model || item.recallModelName || item.modelName,
-              item.certNum || item.recallCertNum,
-              item.product || item.recallProductName || item.productName,
-              item.brand || item.recallBrandName || item.brandName,
-              item.company || item.recallCmpnyName || item.makerName || item.importerName,
-            ].join(' '));
-            return target.includes(qNorm);
-          })
-        : [];
-
-      // 2. 인증번호 패턴일 때만 Safety Korea 실시간 인증 API 호출
-      const isCertNum = /^(HU|SU|HH|SH|CB|YU|ZU|XU|R-)/i.test(query.trim());
-      let apiCerts = [];
-      let apiRecalls = [];
-
-      if (isCertNum) {
-        try {
-          const res = await fetch(`/.netlify/functions/recalls?q=${encodeURIComponent(query)}`);
-          if (res.ok) {
-            const data = await res.json();
-            if (data.ok) {
-              apiCerts = Array.isArray(data.certList) ? data.certList : [];
-              apiRecalls = Array.isArray(data.recallList) ? data.recallList : [];
-            }
-          }
-        } catch (e) {
-          console.error('API fetch error:', e);
-        }
-      }
-
-      // 3. 결과 합치기 (로컬 DB 리콜 우선 + 실시간 인증 API 결과)
-      const hasRecall = localMatches.length > 0 || apiRecalls.length > 0;
-      const hasCert = apiCerts.length > 0;
-
-      if (hasRecall || hasCert) {
-        const lr = localMatches[0] || null;
-        const ar = apiRecalls[0] || null;
-        const c = apiCerts[0] || null;
-
-        const productName = lr?.product || lr?.recallProductName || ar?.recallProductName || c?.productName || query;
-        const modelName = lr?.model || lr?.recallModelName || ar?.recallModelName || c?.modelName || '-';
-        const certNo = lr?.certNum || lr?.recallCertNum || ar?.certNum || c?.certNum || query;
-        const manufacturer = lr?.company || lr?.recallCmpnyName || ar?.recallCmpnyName || c?.makerName || c?.importerName || '-';
-        const brandName = lr?.brand || lr?.recallBrandName || ar?.recallBrandName || '';
-        const tel = lr?.tel || lr?.recallInqryTel || ar?.recallInqryTel || '';
-        const recallType = lr?.type || lr?.recallTypeName || ar?.recallTypeName || '리콜 정보 확인됨';
-        const pubDate = lr?.date || lr?.publishDate || ar?.publishDate || '';
-        const harm = lr?.harm || lr?.harmDscr || ar?.harmDscr || '';
-        const action = lr?.action || lr?.publishActionDscr || ar?.publishActionDscr || '';
-        const recallUid = lr?.recallUid || ar?.recallUid || '';
-        const safetyKoreaUrl = recallUid
-          ? `https://www.safetykorea.kr/release/itemRecallDetail?recallUid=${encodeURIComponent(recallUid)}`
-          : `https://www.safetykorea.kr/release/itemRecall`;
-        const certState = c?.certState || (hasRecall ? '리콜 대상' : '확인됨');
-
-        window.__lastApiLookup = {
-          certNo,
-          status: hasRecall ? '리콜' : certState,
-          productName,
-          model: modelName,
-          manufacturer,
-          icon: hasRecall ? 'alert-triangle' : 'shield-check',
-          color: hasRecall ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600',
-        };
-
-        const isWished = state.wishlist.some((w) => w.certNo === certNo);
-
-        const formatDate = (d) =>
-          d && String(d).length === 8 ? `${String(d).slice(0, 4)}-${String(d).slice(4, 6)}-${String(d).slice(6, 8)}` : d || '';
-
-        const recallBoxHtml = hasRecall
-          ? `
-            <div class="mt-3 rounded-2xl bg-rose-50 border border-rose-200 p-3.5 space-y-2 text-[12px]">
-              <div class="flex items-center justify-between">
-                <span class="font-extrabold text-rose-700 flex items-center gap-1">
-                  <i data-lucide="alert-triangle" class="w-4 h-4"></i>
-                  ${recallType}
-                </span>
-                <span class="text-[11px] text-rose-500 font-semibold">${formatDate(pubDate)}</span>
-              </div>
-              ${brandName ? `<div class="text-slate-700"><strong>브랜드:</strong> ${brandName}</div>` : ''}
-              ${manufacturer !== '-' ? `<div class="text-slate-700"><strong>사업자/제조사:</strong> ${manufacturer}${tel ? ` (${tel})` : ''}</div>` : ''}
-              ${harm ? `<div class="text-slate-700 leading-relaxed whitespace-pre-line"><strong>위해내용:</strong> ${harm.trim()}</div>` : ''}
-              ${action ? `<div class="text-emerald-800 font-semibold leading-relaxed whitespace-pre-line pt-1 border-t border-rose-200/70"><strong>조치사항:</strong> ${action.trim()}</div>` : ''}
-              ${localMatches.length > 1 ? `<div class="text-rose-600 font-semibold pt-1 border-t border-rose-200/70">※ 관련 리콜 건 총 ${localMatches.length}건 검색됨</div>` : ''}
-              <a href="${safetyKoreaUrl}" target="_blank" rel="noopener noreferrer"
-                class="mt-2 w-full py-2.5 px-3 rounded-xl bg-white border border-rose-300 text-rose-700 hover:bg-rose-100 text-[12px] font-bold flex items-center justify-center gap-1.5 transition">
-                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-                공식 공표문 · 사진 보기 (Safety Korea)
-              </a>
-            </div>
-          `
-          : `
-            <div class="mt-3 rounded-2xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-[12px] font-semibold text-emerald-700 flex items-center gap-1.5">
-              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-              현재 리콜 DB에 등록된 리콜 이력이 없습니다.
+        if (items.length === 0) {
+          resultsEl.innerHTML = `
+            <div class="bg-emeraldSoft border border-emerald-200 rounded-2xl p-5 text-center space-y-1.5">
+              <p class="text-sm font-bold text-emeraldDark">일치하는 리콜 정보가 없습니다</p>
+              <p class="text-xs text-gray-600 leading-relaxed">
+                현재 Safety Korea 실시간 응답에서 '${esc(query)}'에 해당하는 리콜 건이 확인되지 않았습니다.<br/>
+                모델명 일부나 인증번호로 다시 확인해 보세요.
+              </p>
             </div>
           `;
+          return;
+        }
 
-        const extraCertHtml = hasCert
-          ? `<div class="mt-2.5 text-[11px] text-slate-500 bg-slate-50 rounded-xl px-3 py-2 space-y-0.5">
-              <div><strong>인증기관:</strong> ${c.certOrganName || '-'}</div>
-              <div><strong>인증상태:</strong> ${c.certState || '-'} (${formatDate(c.certDate) || '-'})</div>
-              ${apiCerts.length > 1 ? `<div class="text-royal-600 font-semibold pt-0.5">※ 동일 번호 인증 이력 총 ${apiCerts.length}건 확인됨</div>` : ''}
-            </div>`
-          : '';
-
-        container.innerHTML = `
-          <div class="bg-white rounded-3xl p-4 shadow-card border ${hasRecall ? 'border-rose-300' : 'border-emerald-200'}">
-            <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
-              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${hasRecall ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
-                ${hasRecall ? '⚠️ 리콜 주의' : `인증상태: ${certState}`}
-              </span>
-              <span class="text-[11px] font-bold text-royal-600 bg-royal-50 px-2 py-0.5 rounded-md">
-                ${hasCert ? 'Safety Korea 실시간 + DB' : '리콜 DB 즉시검색'}
-              </span>
-            </div>
-
-            <div class="flex items-center gap-3.5 py-3">
-              <div class="w-14 h-14 rounded-2xl ${window.__lastApiLookup.color} flex items-center justify-center shrink-0">
-                <i data-lucide="${window.__lastApiLookup.icon}" class="w-7 h-7"></i>
-              </div>
-              <div class="min-w-0 flex-1 space-y-0.5 text-[12px]">
-                <div class="text-[15px] font-bold text-slate-900 truncate">${productName}</div>
-                <div class="text-slate-600">모델명: <strong class="text-slate-800">${modelName}</strong></div>
-                <div class="text-slate-600">인증번호: <strong class="text-slate-800">${certNo}</strong></div>
-                <div class="text-slate-500">제조/수입: ${manufacturer}</div>
-              </div>
-            </div>
-
-            ${extraCertHtml}
-            ${recallBoxHtml}
-
-            <div class="grid grid-cols-2 gap-2 mt-3.5">
-              <button onclick="toggleWishFromApi()" class="py-2.5 rounded-2xl border ${isWished ? 'border-pink-300 bg-pink-50 text-pink-600' : 'border-slate-200 text-slate-700 hover:bg-slate-50'} text-[12px] font-bold flex items-center justify-center gap-1 transition active:scale-95">
-                <i data-lucide="heart" class="w-4 h-4 ${isWished ? 'fill-pink-500 text-pink-500' : ''}"></i>
-                ${isWished ? '찜 완료' : '즐겨찾기(찜)'}
-              </button>
-              <button onclick="openRegisterFromApi()" class="py-2.5 rounded-2xl bg-royal-500 hover:bg-royal-600 text-white text-[12px] font-bold flex items-center justify-center gap-1 shadow-sm transition active:scale-95">
-                <i data-lucide="plus" class="w-4 h-4"></i> 내 가전으로 등록
-              </button>
-            </div>
-            <button onclick="closeKcResult()" class="w-full mt-2 py-1.5 rounded-xl text-[12px] font-medium text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition">
-              닫기
-            </button>
-          </div>`;
-        lucide.createIcons();
-        container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        return;
+        resultsEl.innerHTML = items.map(renderRecallCard).join("");
+      } catch (err) {
+        summaryEl.classList.add("hidden");
+        resultsEl.innerHTML = `
+          <div class="bg-recallSoft border border-rose-200 rounded-2xl p-4 text-center space-y-1">
+            <p class="text-sm font-bold text-recallRed">실시간 조회 오류</p>
+            <p class="text-xs text-gray-700">${esc(err.message)}</p>
+          </div>
+        `;
       }
+    }
 
-      // 4. 로컬 DB·실시간 API 모두 없으면 조회 결과 없음 표시
+    // 최신 공표 리콜 조회 (리콜 탭)
+    async function loadRecentRecalls() {
+      const container = document.getElementById("recent-results");
       container.innerHTML = `
-        <div class="bg-white rounded-3xl p-4 shadow-soft border border-amber-200 animate-slide-up">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-1.5 text-amber-600 font-bold text-[14px]">
-              <i data-lucide="alert-circle" class="w-4.5 h-4.5"></i> 조회 결과 없음
-            </div>
-            <button onclick="closeKcResult()" class="p-1 text-slate-400 hover:text-slate-600">
-              <i data-lucide="x" class="w-4 h-4"></i>
-            </button>
-          </div>
-          <p class="text-[12px] text-slate-600 mt-2 leading-relaxed">
-            <strong>"${query}"</strong>에 대한 리콜 DB(${localDb.length}건) 및 KC인증 조회 결과가 없습니다.
-          </p>
-          <div class="mt-3 flex gap-2">
-            <button onclick="openAddApplianceModal({ certNo: '${query}' })" class="flex-1 py-2 rounded-xl bg-royal-50 text-royal-600 text-[12px] font-bold">직접 등록하기</button>
-            <button onclick="closeKcResult()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-500 text-[12px] font-medium">닫기</button>
-          </div>
-        </div>`;
-      lucide.createIcons();
-    }
-
-    function toggleWishFromApi() {
-      const item = window.__lastApiLookup;
-      if (!item) return;
-      const idx = state.wishlist.findIndex((w) => w.certNo === item.certNo);
-      if (idx > -1) {
-        state.wishlist.splice(idx, 1);
-        showToast('찜 목록에서 해제했습니다.');
-      } else {
-        state.wishlist.unshift({
-          id: 'wish-' + Date.now(),
-          productName: item.productName,
-          model: item.model,
-          certNo: item.certNo,
-          status: item.status,
-          manufacturer: item.manufacturer,
-          memo: '조회 후 찜한 제품',
-          icon: item.icon,
-          color: item.color,
-        });
-        showToast('찜 완료! 내 가전 → 찜 탭에 저장됐어요.');
-      }
-      saveState();
-      performKcLookup(item.certNo);
-    }
-
-    function openRegisterFromApi() {
-      const item = window.__lastApiLookup;
-      if (!item) return;
-      openAddApplianceModal({
-        name: item.productName,
-        model: item.model,
-        certNo: item.certNo,
-        icon: item.icon,
-        color: item.color,
-      });
-    }
-        function closeKcResult() {
-      const c = document.getElementById('kc-result-container');
-      c.classList.add('hidden');
-      c.innerHTML = '';
-    }
-
-    function toggleWishFromLookup(certNo) {
-      const idx = state.wishlist.findIndex((w) => w.certNo === certNo);
-      if (idx > -1) {
-        state.wishlist.splice(idx, 1);
-        showToast('찜 목록에서 해제했습니다.');
-      } else {
-        const item = KC_DATABASE.find((k) => k.certNo === certNo) || RECALL_DATABASE.find((r) => r.certNo === certNo);
-        if (!item) return;
-        state.wishlist.unshift({
-          id: 'wish-' + Date.now(),
-          productName: item.productName,
-          model: item.model,
-          certNo: item.certNo,
-          status: item.status || '리콜/부적합',
-          manufacturer: item.manufacturer,
-          memo: '조회 후 찜한 제품',
-          icon: item.icon,
-          color: item.color,
-        });
-        showToast('찜 완료! 내 가전 → 찜 탭에 저장됐어요.');
-      }
-      saveState();
-      performKcLookup(certNo);
-    }
-
-    function openRegisterFromKc(certNo) {
-      const item = KC_DATABASE.find((k) => k.certNo === certNo) || RECALL_DATABASE.find((r) => r.certNo === certNo);
-      if (!item) return;
-      openAddApplianceModal({
-        name: item.productName,
-        model: item.model,
-        certNo: item.certNo,
-        icon: item.icon,
-        color: item.color,
-      });
-    }
-
-    function openOcrModal() {
-      openModal(`
-        <div class="space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="text-[17px] font-bold text-slate-900">라벨 촬영 (OCR 스캔)</h3>
-            <button onclick="closeModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500">
-              <i data-lucide="x" class="w-5 h-5"></i>
-            </button>
-          </div>
-          <div class="relative rounded-2xl bg-slate-900 h-56 overflow-hidden flex items-center justify-center">
-            <div class="bg-white/95 text-slate-800 rounded-xl p-3.5 w-60 text-[10px] leading-snug shadow-lg">
-              <div class="flex items-center justify-between border-b border-slate-200 pb-1 mb-1.5">
-                <span class="font-black text-base">KC</span>
-                <span class="font-bold text-royal-600">HU10234-21002</span>
-              </div>
-              <div>품명: 초음파 가습기</div>
-              <div>모델명: UH-300</div>
-              <div>정격: 220V~, 60Hz, 28W</div>
-              <div>제조사: (주)홈케어</div>
-            </div>
-            <div class="absolute inset-x-8 top-6 bottom-6 border-2 border-white/50 rounded-xl pointer-events-none"></div>
-            <div id="ocr-scan-bar" class="hidden absolute inset-x-8 h-1 bg-cyan-400 shadow-[0_0_12px_#22d3ee] animate-scan"></div>
-          </div>
-          <p id="ocr-status-text" class="text-[12px] text-center text-slate-500">
-            사각형 안에 KC인증 라벨을 맞춘 뒤 스캔 버튼을 누르세요.
-          </p>
-          <button id="ocr-btn" onclick="runOcrSim()" class="w-full py-3 rounded-2xl bg-royal-500 hover:bg-royal-600 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm active:scale-[0.99] transition">
-            <i data-lucide="camera" class="w-4.5 h-4.5"></i> 촬영하고 번호 자동 인식
-          </button>
+        <div class="text-center py-10 space-y-2">
+          <div class="w-7 h-7 mx-auto border-2 border-emeraldMain border-t-transparent rounded-full animate-spin"></div>
+          <p class="text-xs text-emeraldDark font-medium">최신 리콜 공표 목록 불러오는 중...</p>
         </div>
-      `);
-    }
+      `;
 
-    function runOcrSim() {
-      const btn = document.getElementById('ocr-btn');
-      const bar = document.getElementById('ocr-scan-bar');
-      const status = document.getElementById('ocr-status-text');
-      btn.disabled = true;
-      btn.classList.add('opacity-70');
-      btn.textContent = '인증번호 추출 중...';
-      bar.classList.remove('hidden');
-      status.textContent = '이미지에서 KC인증번호 영역을 분석 중입니다...';
-
-      setTimeout(() => {
-        closeModal();
-        document.getElementById('kc-search-input').value = 'HU10234-21002';
-        performKcLookup('HU10234-21002');
-        showToast('인증번호(HU10234-21002) 추출 완료!');
-      }, 1500);
-    }
-
-    function openRecentModal() {
-      const html =
-        state.recentSearches.length === 0
-          ? `<div class="text-center text-xs text-slate-400 py-8">최근 조회 기록이 없습니다.</div>`
-          : state.recentSearches
-              .map(
-                (c) => `
-            <button onclick="closeModal(); quickSearch('${c}')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-slate-50 hover:bg-royal-50 text-sm text-slate-700 transition">
-              <span class="font-medium">${c}</span>
-              <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-400"></i>
-            </button>`
-              )
-              .join('');
-
-      openModal(`
-        <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-[16px] font-bold text-slate-900">최근 조회 기록</h3>
-            <button onclick="closeModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
-          </div>
-          <div class="space-y-2">${html}</div>
-        </div>
-      `);
-    }
-
-    function openDailyCostCalcModal() {
-      openModal(`
-        <div class="space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="text-[17px] font-bold text-slate-900">하루 사용 비용 계산기</h3>
-            <button onclick="closeModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
-          </div>
-          <p class="text-[12px] text-slate-500 leading-relaxed">
-            예상 수명을 미리 정하지 않고, <strong>실제 구매일로부터 오늘(2026-12-23)까지</strong> 사용한 일수로 나눕니다.
-          </p>
-          <div class="grid grid-cols-2 gap-2.5 text-[13px]">
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-500 mb-1">구매일</label>
-              <input id="calc-date" type="date" value="2025-12-23" max="${TODAY_STR}" oninput="updateQuickCalc()" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-500 mb-1">가격(원)</label>
-              <input id="calc-price" type="number" value="100000" oninput="updateQuickCalc()" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" />
-            </div>
-          </div>
-          <div class="rounded-2xl bg-royal-50 border border-royal-100 p-4 text-center">
-            <div class="text-[11px] font-semibold text-royal-600">오늘 기준 실제 하루 비용</div>
-            <div id="calc-result" class="text-2xl font-extrabold text-royal-700 mt-1">하루 약 274원</div>
-            <div id="calc-days" class="text-[11px] text-slate-500 mt-1">365일 사용 중</div>
-          </div>
-          <button onclick="closeModal()" class="w-full py-2.5 rounded-2xl bg-royal-500 text-white text-sm font-bold">닫기</button>
-        </div>
-      `);
-      updateQuickCalc();
-    }
-
-    function updateQuickCalc() {
-      const dateVal = document.getElementById('calc-date')?.value || TODAY_STR;
-      const priceVal = document.getElementById('calc-price')?.value || 0;
-      const { days, daily } = calcDailyCost(priceVal, dateVal);
-      document.getElementById('calc-result').textContent = `하루 약 ${formatWon(daily)}원`;
-      document.getElementById('calc-days').textContent = `${formatWon(days)}일 사용 중`;
-    }
-
-    function renderRecallChips() {
-      document.getElementById('recall-category-chips').innerHTML = RECALL_CATEGORIES.map((cat) => {
-        const active = state.recallCategory === cat;
-        return `
-          <button onclick="state.recallCategory='${cat}'; renderRecallChips(); renderRecallList();" class="px-3 py-1.5 rounded-full text-[12px] font-semibold shrink-0 transition ${
-          active ? 'bg-royal-500 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-        }">${cat}</button>`;
-      }).join('');
-    }
-
-    function renderRecallList() {
-      const q = (document.getElementById('recall-search-input')?.value || '').trim().toLowerCase();
-      const filtered = RECALL_DATABASE.filter((r) => {
-        const matchCat = state.recallCategory === '전체' || r.category === state.recallCategory;
-        const matchQ =
-          !q ||
-          r.productName.toLowerCase().includes(q) ||
-          r.model.toLowerCase().includes(q) ||
-          r.manufacturer.toLowerCase().includes(q) ||
-          r.reason.toLowerCase().includes(q);
-        return matchCat && matchQ;
-      });
-
-      const container = document.getElementById('recall-list-container');
-      if (filtered.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-3xl p-8 text-center text-slate-400 text-sm shadow-soft">검색 결과가 없습니다.</div>`;
-        return;
-      }
-
-      container.innerHTML = filtered
-        .map(
-          (r) => `
-        <button onclick="openRecallDetail('${r.id}')" class="w-full text-left bg-white rounded-3xl p-3.5 shadow-soft border border-white hover:border-royal-200 transition flex items-start gap-3 active:scale-[0.99]">
-          <div class="w-12 h-12 rounded-2xl ${r.color} flex items-center justify-center shrink-0 mt-0.5">
-            <i data-lucide="${r.icon}" class="w-6 h-6"></i>
-          </div>
-          <div class="min-w-0 flex-1 space-y-1">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${r.tagStyle}">${r.tag}</span>
-              <span class="text-[10px] text-slate-400">${r.date}</span>
-            </div>
-            <div class="text-[14px] font-bold text-slate-900 truncate">${r.productName} (${r.model})</div>
-            <div class="text-[11px] text-slate-500">${r.manufacturer} · ${r.category}</div>
-            <div class="text-[11px] text-slate-600 line-clamp-1">${r.reason}</div>
-          </div>
-        </button>`
-        )
-        .join('');
-      lucide.createIcons();
-    }
-
-    function openRecallDetail(id) {
-      const r = RECALL_DATABASE.find((item) => item.id === id);
-      if (!r) return;
-      openModal(`
-        <div class="space-y-4">
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full ${r.tagStyle}">${r.tag} · ${r.category}</span>
-            <button onclick="closeModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
-          </div>
-          <div class="flex items-center gap-3">
-            <div class="w-14 h-14 rounded-2xl ${r.color} flex items-center justify-center shrink-0">
-              <i data-lucide="${r.icon}" class="w-7 h-7"></i>
-            </div>
-            <div>
-              <h3 class="text-[17px] font-bold text-slate-900">${r.productName}</h3>
-              <p class="text-[12px] text-slate-500">모델명: ${r.model} · ${r.date}</p>
-            </div>
-          </div>
-          <div class="bg-slate-50 rounded-2xl p-3.5 space-y-2 text-[12px]">
-            <div class="flex justify-between"><span class="text-slate-500">인증번호</span><span class="font-semibold text-slate-800">${r.certNo}</span></div>
-            <div class="flex justify-between"><span class="text-slate-500">제조/수입사</span><span class="font-semibold text-slate-800">${r.manufacturer}</span></div>
-            <div class="flex justify-between"><span class="text-slate-500">출처</span><span class="font-semibold text-royal-600">${r.source}</span></div>
-            <div class="h-px bg-slate-200 my-1"></div>
-            <div><div class="text-slate-500 mb-0.5">위험 내용</div><div class="text-slate-800 font-medium leading-relaxed">${r.reason}</div></div>
-            <div><div class="text-slate-500 mb-0.5">조치 방법</div><div class="text-emerald-700 font-bold">${r.action}</div></div>
-          </div>
-          <a href="${r.sourceUrl}" target="_blank" rel="noopener" class="w-full py-3 rounded-2xl bg-royal-500 hover:bg-royal-600 text-white text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm">
-            <i data-lucide="external-link" class="w-4 h-4"></i> 공식 사이트 원문 보기
-          </a>
-        </div>
-      `);
-    }
-
-    function setMySubTab(sub) {
-      state.mySubTab = sub;
-      const isOwned = sub === 'owned';
-      document.getElementById('subtab-owned').className = `py-2 rounded-xl text-[13px] font-bold transition ${
-        isOwned ? 'bg-royal-500 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50'
-      }`;
-      document.getElementById('subtab-wishlist').className = `py-2 rounded-xl text-[13px] font-bold transition ${
-        !isOwned ? 'bg-royal-500 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50'
-      }`;
-      document.getElementById('my-owned-view').classList.toggle('hidden', !isOwned);
-      document.getElementById('my-wishlist-view').classList.toggle('hidden', isOwned);
-      renderMyTab();
-    }
-
-    function renderMyTab() {
-      const ownedTabCount = document.getElementById('owned-count-tab');
-      const wishTabCount = document.getElementById('wishlist-count-tab');
-      if (ownedTabCount) ownedTabCount.textContent = state.ownedAppliances.length;
-      if (wishTabCount) wishTabCount.textContent = state.wishlist.length;
-      updateSummaries();
-
-      const ownedEl = document.getElementById('owned-list-container');
-      if (state.ownedAppliances.length === 0) {
-        ownedEl.innerHTML = `<div class="bg-white rounded-3xl p-8 text-center text-slate-400 text-sm shadow-soft">등록된 가전이 없습니다.</div>`;
-      } else {
-        ownedEl.innerHTML = state.ownedAppliances
-          .map((a) => {
-            const { days, daily } = calcDailyCost(a.price, a.buyDate);
-            const recall = checkRecallMatch(a.model, a.certNo);
-            const dday = calcNextDday(a.buyDate, a.notifyDays);
-            const warranty = calcWarrantyInfo(a.buyDate, 12);
-            return `
-            <div role="button" tabindex="0" onclick="openApplianceDetail('${a.id}')" class="w-full cursor-pointer text-left bg-white rounded-3xl p-3.5 shadow-soft border ${
-              recall ? 'border-rose-300' : warranty.isSoon ? 'border-amber-300' : 'border-white'
-            } hover:border-royal-200 transition active:scale-[0.99] space-y-2.5">
-              <div class="flex items-center gap-3 pointer-events-none">
-                <div class="w-12 h-12 rounded-2xl ${a.color || 'bg-slate-100 text-slate-600'} flex items-center justify-center shrink-0">
-                  <i data-lucide="${a.icon || 'box'}" class="w-6 h-6"></i>
-                </div>
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="text-[14px] font-bold text-slate-900 truncate">${a.name}</span>
-                    <div class="flex items-center gap-1 shrink-0">
-                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        warranty.isExpired
-                          ? 'bg-slate-100 text-slate-500'
-                          : warranty.isSoon
-                          ? 'bg-amber-100 text-amber-700'
-                          : 'bg-blue-50 text-royal-600'
-                      }">${warranty.label}</span>
-                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        recall ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'
-                      }">${recall ? '리콜 주의' : '안전'}</span>
-                    </div>
-                  </div>
-                  <div class="text-[11px] text-slate-500 mt-0.5">${a.model} · 구매 ${a.buyDate} · ${formatWon(a.price)}원</div>
-                </div>
-              </div>
-              <div class="flex items-center justify-between bg-royal-50/70 rounded-2xl px-3 py-2 text-[11px] pointer-events-none">
-                <span class="font-bold text-royal-700">하루 약 ${formatWon(daily)}원 <span class="font-medium text-slate-500">(${formatWon(days)}일 사용 중)</span></span>
-                <span class="font-semibold ${a.notifyDays > 0 ? 'text-amber-600' : 'text-slate-400'}">
-                  ${a.notifyDays > 0 ? `${a.notifyLabel} (${dday})` : '알림 없음'}
-                </span>
-              </div>
-            </div>`;
-          })
-          .join('');
-      }
-
-      const wishEl = document.getElementById('wishlist-list-container');
-      if (state.wishlist.length === 0) {
-        wishEl.innerHTML = `<div class="bg-white rounded-3xl p-8 text-center text-slate-400 text-sm shadow-soft">찜한 제품이 없습니다.<br/>조회 탭에서 하트를 눌러 저장해 보세요.</div>`;
-      } else {
-        wishEl.innerHTML = state.wishlist
-          .map(
-            (w) => `
-          <div class="bg-white rounded-3xl p-3.5 shadow-soft border border-white space-y-3">
-            <div class="flex items-center gap-3">
-              <div class="w-11 h-11 rounded-2xl ${w.color || 'bg-slate-100 text-slate-600'} flex items-center justify-center shrink-0">
-                <i data-lucide="${w.icon || 'heart'}" class="w-5 h-5"></i>
-              </div>
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-[14px] font-bold text-slate-900 truncate">${w.productName}</span>
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    w.status === '적합' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-100 text-rose-700'
-                  }">${w.status}</span>
-                </div>
-                <div class="text-[11px] text-slate-500">${w.model} · ${w.certNo}</div>
-                ${w.memo ? `<div class="text-[11px] text-slate-600 mt-0.5">메모: ${w.memo}</div>` : ''}
-              </div>
-            </div>
-            <div class="flex gap-2">
-              <button onclick="moveWishToOwned('${w.id}')" class="flex-1 py-2 rounded-xl bg-royal-500 hover:bg-royal-600 text-white text-[12px] font-bold transition active:scale-95">
-                구매 완료 → 내 가전으로 옮기기
-              </button>
-              <button onclick="removeWish('${w.id}')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-500 text-[12px] font-semibold transition">
-                삭제
-              </button>
-            </div>
-          </div>`
-          )
-          .join('');
-      }
-      if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        try { window.lucide.createIcons(); } catch (e) {}
-      }
-    }
-
-    function moveWishToOwned(wishId) {
-      const w = state.wishlist.find((item) => item.id === wishId);
-      if (!w) return;
-      openAddApplianceModal({
-        name: w.productName,
-        model: w.model,
-        certNo: w.certNo,
-        icon: w.icon,
-        color: w.color,
-        fromWishId: w.id,
-      });
-    }
-
-    function removeWish(wishId) {
-      state.wishlist = state.wishlist.filter((w) => w.id !== wishId);
-      saveState();
-      renderMyTab();
-      showToast('찜 목록에서 삭제했습니다.');
-    }
-
-    let modalFormState = {
-      editId: null,
-      fromWishId: null,
-      selectedNotifyKey: 'none',
-      receiptAttached: false,
-      icon: 'box',
-      color: 'bg-royal-50 text-royal-600',
-    };
-
-    function openAddApplianceModal(prefill = {}) {
-      const isEdit = Boolean(prefill.editId);
-      modalFormState = {
-        editId: prefill.editId || null,
-        fromWishId: prefill.fromWishId || null,
-        selectedNotifyKey: prefill.notifyKey || 'none',
-        receiptAttached: Boolean(prefill.receiptAttached),
-        icon: prefill.icon || 'droplets',
-        color: prefill.color || 'bg-sky-50 text-sky-600',
-      };
-
-      const buyDate = prefill.buyDate || TODAY_STR;
-      const price = prefill.price || '';
-      const customDays = prefill.notifyDays && ![14, 30, 90, 0].includes(prefill.notifyDays) ? prefill.notifyDays : '';
-
-      openModal(`
-        <form onsubmit="submitApplianceForm(event)" class="space-y-3.5">
-          <div class="flex items-center justify-between">
-            <h3 class="text-[17px] font-bold text-slate-900">${isEdit ? '가전 정보 수정' : '내 가전 등록'}</h3>
-            <button type="button" onclick="closeModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
-          </div>
-
-          <div class="space-y-2.5 text-[13px]">
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-[11px] font-bold text-slate-700 mb-1">제품명 <span class="text-rose-500">*</span></label>
-                <input id="form-name" required value="${prefill.name || ''}" placeholder="예: 초음파 가습기" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-royal-500" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-700 mb-1">모델명 <span class="text-rose-500">*</span></label>
-                <input id="form-model" required value="${prefill.model || ''}" placeholder="예: UH-300" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-royal-500" />
-              </div>
-            </div>
-
-            <div class="p-3 rounded-2xl bg-royal-50/70 border border-royal-100 space-y-2">
-              <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-[11px] font-bold text-royal-700 mb-1">구매일 <span class="text-rose-500">*</span></label>
-                  <input id="form-date" type="date" required max="${TODAY_STR}" value="${buyDate}" oninput="updateFormDailyPreview()" class="w-full px-2.5 py-2 rounded-xl bg-white border border-royal-200 text-[12px]" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-bold text-royal-700 mb-1">가격(원) <span class="text-rose-500">*</span></label>
-                  <input id="form-price" type="number" required min="0" value="${price}" placeholder="예: 35000" oninput="updateFormDailyPreview()" class="w-full px-2.5 py-2 rounded-xl bg-white border border-royal-200 text-[12px]" />
-                </div>
-              </div>
-              <div id="form-daily-preview" class="text-[12px] font-bold text-royal-700 text-center pt-0.5">
-                구매일과 가격을 입력하면 하루 비용이 계산됩니다.
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-500 mb-1">구매처 (선택)</label>
-                <input id="form-place" value="${prefill.buyPlace || ''}" placeholder="쿠팡, 네이버 등" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[12px]" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-500 mb-1">KC인증번호 (선택)</label>
-                <input id="form-cert" value="${prefill.certNo || ''}" placeholder="예: HU10234-21002" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[12px]" />
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-500 mb-1">메모 (선택)</label>
-              <input id="form-memo" value="${prefill.memo || ''}" placeholder="필터 규격, A/S 참고 메모" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[12px]" />
-            </div>
-
-            <button type="button" id="receipt-sim-btn" onclick="toggleReceiptSim()" class="w-full py-2 rounded-xl border border-dashed ${
-              modalFormState.receiptAttached
-                ? 'border-emerald-400 bg-emerald-50 text-emerald-700'
-                : 'border-slate-300 bg-slate-50 text-slate-600'
-            } text-[12px] font-semibold flex items-center justify-center gap-1.5 transition">
-              <i data-lucide="${modalFormState.receiptAttached ? 'check-circle-2' : 'image-plus'}" class="w-4 h-4"></i>
-              ${modalFormState.receiptAttached ? '영수증 사진 첨부됨 (시뮬레이션)' : '영수증 사진 첨부하기 (선택)'}
-            </button>
-
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-500 mb-1.5">관리·소모품 알림 (선택)</label>
-              <div id="notify-chips-container" class="flex flex-wrap gap-1.5"></div>
-              <div id="custom-days-wrap" class="mt-2 ${modalFormState.selectedNotifyKey === 'custom' ? '' : 'hidden'}">
-                <div class="flex items-center gap-2 text-[12px]">
-                  <span class="text-slate-600">매</span>
-                  <input id="form-custom-days" type="number" min="1" value="${customDays || 21}" class="w-20 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-center font-bold" />
-                  <span class="text-slate-600">일마다 알림 받기</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <button type="submit" class="w-full py-3 rounded-2xl bg-royal-500 hover:bg-royal-600 text-white text-sm font-bold shadow-sm transition active:scale-[0.99]">
-            ${isEdit ? '수정 내용 저장' : '내 가전 수첩에 저장'}
-          </button>
-        </form>
-      `);
-      renderNotifyChips();
-      updateFormDailyPreview();
-    }
-
-    function updateFormDailyPreview() {
-      const dateVal = document.getElementById('form-date')?.value;
-      const priceVal = document.getElementById('form-price')?.value;
-      const previewEl = document.getElementById('form-daily-preview');
-      if (!previewEl) return;
-      if (!priceVal || Number(priceVal) <= 0) {
-        previewEl.textContent = '구매일과 가격을 입력하면 하루 비용이 계산됩니다.';
-        return;
-      }
-      const { days, daily } = calcDailyCost(priceVal, dateVal);
-      previewEl.textContent = `미리보기: 하루 약 ${formatWon(daily)}원 (${formatWon(days)}일 사용 기준)`;
-    }
-
-    function toggleReceiptSim() {
-      modalFormState.receiptAttached = !modalFormState.receiptAttached;
-      const btn = document.getElementById('receipt-sim-btn');
-      if (modalFormState.receiptAttached) {
-        btn.className = 'w-full py-2 rounded-xl border border-dashed border-emerald-400 bg-emerald-50 text-emerald-700 text-[12px] font-semibold flex items-center justify-center gap-1.5 transition';
-        btn.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4"></i> 영수증 사진 첨부됨 (시뮬레이션)`;
-        showToast('영수증 사진이 첨부되었습니다.');
-      } else {
-        btn.className = 'w-full py-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-600 text-[12px] font-semibold flex items-center justify-center gap-1.5 transition';
-        btn.innerHTML = `<i data-lucide="image-plus" class="w-4 h-4"></i> 영수증 사진 첨부하기 (선택)`;
-      }
-      lucide.createIcons();
-    }
-
-    function renderNotifyChips() {
-      const wrap = document.getElementById('notify-chips-container');
-      if (!wrap) return;
-      wrap.innerHTML = NOTIFY_TEMPLATES.map((t) => {
-        const active = modalFormState.selectedNotifyKey === t.key;
-        return `
-          <button type="button" onclick="selectNotifyKey('${t.key}')" class="px-3 py-1.5 rounded-full text-[11px] font-semibold border transition ${
-          active
-            ? 'bg-royal-500 text-white border-royal-500 shadow-sm'
-            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-        }">${t.label}</button>`;
-      }).join('');
-      const customWrap = document.getElementById('custom-days-wrap');
-      if (customWrap) customWrap.classList.toggle('hidden', modalFormState.selectedNotifyKey !== 'custom');
-    }
-
-    function selectNotifyKey(key) {
-      modalFormState.selectedNotifyKey = key;
-      renderNotifyChips();
-    }
-
-    function submitApplianceForm(e) {
-      e.preventDefault();
-      const key = modalFormState.selectedNotifyKey;
-      let notifyDays = 0;
-      let notifyLabel = '알림 안 함';
-      if (key === 'custom') {
-        notifyDays = Math.max(1, Number(document.getElementById('form-custom-days').value || 14));
-        notifyLabel = `${notifyDays}일마다`;
-      } else {
-        const found = NOTIFY_TEMPLATES.find((t) => t.key === key);
-        if (found && found.days) {
-          notifyDays = found.days;
-          notifyLabel = found.label;
-        }
-      }
-
-      const payload = {
-        id: modalFormState.editId || 'app-' + Date.now(),
-        name: document.getElementById('form-name').value.trim(),
-        model: document.getElementById('form-model').value.trim(),
-        certNo: document.getElementById('form-cert').value.trim() || '미입력',
-        buyDate: document.getElementById('form-date').value,
-        price: Number(document.getElementById('form-price').value || 0),
-        buyPlace: document.getElementById('form-place').value.trim() || '미입력',
-        memo: document.getElementById('form-memo').value.trim(),
-        receiptAttached: modalFormState.receiptAttached,
-        notifyLabel,
-        notifyDays,
-        icon: modalFormState.icon,
-        color: modalFormState.color,
-      };
-
-      if (modalFormState.editId) {
-        const idx = state.ownedAppliances.findIndex((a) => a.id === modalFormState.editId);
-        if (idx > -1) state.ownedAppliances[idx] = payload;
-        showToast('가전 정보가 수정되었습니다.');
-      } else {
-        state.ownedAppliances.unshift(payload);
-        if (modalFormState.fromWishId) {
-          state.wishlist = state.wishlist.filter((w) => w.id !== modalFormState.fromWishId);
-        }
-        showToast('가전 등록 완료!');
-      }
-
-      saveState();
-      closeModal();
-      switchTab('my', 'owned');
-    }
-
-    function openApplianceDetail(id) {
-      const a = state.ownedAppliances.find((item) => item.id === id);
-      if (!a) return;
-      const { days, daily } = calcDailyCost(a.price, a.buyDate);
-      const recall = checkRecallMatch(a.model, a.certNo);
-      const dday = calcNextDday(a.buyDate, a.notifyDays);
-      const warranty = calcWarrantyInfo(a.buyDate, 12);
-
-      openModal(`
-        <div class="space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="text-[17px] font-bold text-slate-900">내 가전 상세</h3>
-            <button onclick="closeModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
-          </div>
-
-          <div class="flex items-center gap-3">
-            <div class="w-14 h-14 rounded-2xl ${a.color || 'bg-slate-100 text-slate-600'} flex items-center justify-center shrink-0">
-              <i data-lucide="${a.icon || 'box'}" class="w-7 h-7"></i>
-            </div>
-            <div class="min-w-0 flex-1">
-              <div class="text-[16px] font-bold text-slate-900 truncate">${a.name}</div>
-              <div class="text-[12px] text-slate-500">${a.model} · ${a.certNo}</div>
-            </div>
-            <span class="text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0 ${
-              recall ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'
-            }">${recall ? '리콜 주의' : '안전'}</span>
-          </div>
-
-          <div class="rounded-2xl bg-gradient-to-r from-royal-50 to-indigo-50 border border-royal-100 p-3.5 text-center">
-            <div class="text-[11px] font-semibold text-royal-600">실시간 하루 사용 비용</div>
-            <div class="text-xl font-extrabold text-royal-700 mt-0.5">하루 약 ${formatWon(daily)}원</div>
-            <div class="text-[11px] text-slate-500 mt-0.5">${formatWon(a.price)}원 ÷ ${formatWon(days)}일 사용 중</div>
-          </div>
-
-          <div class="bg-slate-50 rounded-2xl p-3.5 space-y-2 text-[12px]">
-            <div class="flex justify-between"><span class="text-slate-500">구매일</span><span class="font-semibold text-slate-800">${a.buyDate}</span></div>
-            <div class="flex justify-between"><span class="text-slate-500">무상 A/S 보증 (1년)</span><span class="font-bold ${
-              warranty.isExpired ? 'text-slate-500' : warranty.isSoon ? 'text-amber-600' : 'text-royal-600'
-            }">${warranty.expireStr} (${warranty.label})</span></div>
-            <div class="flex justify-between"><span class="text-slate-500">구매처</span><span class="font-semibold text-slate-800">${a.buyPlace || '-'}</span></div>
-            <div class="flex justify-between"><span class="text-slate-500">영수증 첨부</span><span class="font-semibold ${a.receiptAttached ? 'text-emerald-600' : 'text-slate-400'}">${a.receiptAttached ? '첨부됨' : '미첨부'}</span></div>
-            <div class="flex justify-between"><span class="text-slate-500">관리 알림</span><span class="font-semibold text-royal-600">${a.notifyDays > 0 ? `${a.notifyLabel} (${dday})` : '알림 안 함'}</span></div>
-            ${a.memo ? `<div class="pt-1 border-t border-slate-200 text-slate-600">메모: ${a.memo}</div>` : ''}
-          </div>
-
-          <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 space-y-1.5">
-            <div class="flex items-center gap-1.5 text-[13px] font-bold text-emerald-800">
-              <i data-lucide="recycle" class="w-4 h-4"></i> 버리는 법 (폐가전 무상수거)
-            </div>
-            <ul class="text-[11px] text-emerald-900/90 space-y-1 list-disc pl-4 leading-relaxed">
-              <li>e순환거버넌스 무상방문수거 (<strong>1599-0903</strong>)</li>
-              <li><strong>대형가전 1개 이상</strong> 무료 / <strong>소형가전 5개 이상</strong> 동시 배출 시 무료</li>
-              <li>5개 미만은 주민센터·아파트 소형가전 수거함 배출</li>
-            </ul>
-            <a href="https://www.15990903.or.kr" target="_blank" rel="noopener" class="w-full mt-1.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-bold flex items-center justify-center gap-1">
-              <i data-lucide="external-link" class="w-3.5 h-3.5"></i> 무상수거 예약 사이트 열기
-            </a>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2">
-            <button onclick="openEditAppliance('${a.id}')" class="py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[13px] font-bold transition">
-              정보 수정
-            </button>
-            <button onclick="deleteAppliance('${a.id}')" class="py-2.5 rounded-2xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-[13px] font-bold transition">
-              폐기 완료 / 삭제
-            </button>
-          </div>
-          <button onclick="openCarrotCardModal('${a.id}')" class="w-full py-2.5 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white text-[13px] font-bold flex items-center justify-center gap-1.5 shadow-sm transition active:scale-[0.99]">
-            <i data-lucide="share-2" class="w-4 h-4"></i> 중고판매 정보 한눈에 보기 · 복사
-          </button>
-        </div>
-      `);
-    }
-
-    function openCarrotCardModal(id) {
-      const a = state.ownedAppliances.find((item) => item.id === id);
-      if (!a) return;
-      const { days } = calcDailyCost(a.price, a.buyDate);
-      const recall = checkRecallMatch(a.model, a.certNo);
-      const warranty = calcWarrantyInfo(a.buyDate, 12);
-      const years = (days / 365).toFixed(1);
-      const usedText = days >= 365 ? `약 ${years}년 (${formatWon(days)}일)` : `${formatWon(days)}일`;
-      const recallText = recall ? `⚠️ 리콜 대상 (${recall.tag})` : '해당 없음 (안전)';
-
-      const copyText = [
-        `[판매] ${a.name} (${a.model})`,
-        `- 구매일: ${a.buyDate} (실사용 ${usedText})`,
-        `- 구매가: ${formatWon(a.price)}원 (${a.buyPlace || '미입력'})`,
-        `- 무상 A/S: ${warranty.expireStr}까지 (${warranty.label})`,
-        `- KC인증번호: ${a.certNo || '미입력'}`,
-        `- 리콜 이력: ${recallText}`,
-        `- 영수증: ${a.receiptAttached ? '보유 중' : '없음'}`,
-        a.memo ? `- 참고: ${a.memo}` : '',
-        '',
-        '※ 리콜입니까 앱에서 정리한 판매 정보입니다.',
-      ]
-        .filter((line) => line !== undefined && line !== null)
-        .join('\n')
-        .trim();
-
-      openModal(`
-        <div class="space-y-4">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <span class="w-7 h-7 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center">
-                <i data-lucide="shopping-bag" class="w-4 h-4"></i>
-              </span>
-              <h3 class="text-[17px] font-bold text-slate-900">중고판매 정보 카드</h3>
-            </div>
-            <button onclick="openApplianceDetail('${a.id}')" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500">
-              <i data-lucide="x" class="w-5 h-5"></i>
-            </button>
-          </div>
-
-          <div class="rounded-3xl border-2 border-orange-200 bg-gradient-to-br from-orange-50 via-white to-amber-50 p-4 space-y-3 shadow-sm">
-            <div class="flex items-start justify-between gap-2 pb-2.5 border-b border-orange-100">
-              <div class="min-w-0">
-                <div class="text-[11px] font-bold text-orange-600">중고 거래용 안전·구매 요약</div>
-                <div class="text-[16px] font-extrabold text-slate-900 mt-0.5 leading-snug">${a.name}</div>
-                <div class="text-[12px] font-semibold text-slate-500">모델명: ${a.model}</div>
-              </div>
-              <span class="text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0 ${
-                recall ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
-              }">${recall ? '리콜 주의' : '리콜 없음'}</span>
-            </div>
-
-            <div class="space-y-2 text-[12px]">
-              <div class="flex justify-between"><span class="text-slate-500">구매일 / 사용기간</span><span class="font-bold text-slate-800">${a.buyDate} (${usedText})</span></div>
-              <div class="flex justify-between"><span class="text-slate-500">정가 / 구매처</span><span class="font-bold text-slate-800">${formatWon(a.price)}원 · ${a.buyPlace || '-'}</span></div>
-              <div class="flex justify-between"><span class="text-slate-500">무상 A/S 보증</span><span class="font-bold ${warranty.isExpired ? 'text-slate-500' : 'text-royal-600'}">${warranty.expireStr} (${warranty.label})</span></div>
-              <div class="flex justify-between"><span class="text-slate-500">KC인증번호</span><span class="font-bold text-slate-800">${a.certNo || '미입력'}</span></div>
-              <div class="flex justify-between"><span class="text-slate-500">영수증 보관</span><span class="font-bold ${a.receiptAttached ? 'text-emerald-600' : 'text-slate-400'}">${a.receiptAttached ? '보유 중' : '없음'}</span></div>
-              ${a.memo ? `<div class="pt-2 border-t border-orange-100 text-slate-600"><span class="font-semibold text-slate-700">참고 메모:</span> ${a.memo}</div>` : ''}
-            </div>
-
-            <div class="pt-2 border-t border-orange-100 flex items-center justify-between text-[10px] text-slate-400">
-              <span>확인일: ${TODAY_STR}</span>
-              <span class="font-bold text-royal-600">리콜입니까</span>
-            </div>
-          </div>
-
-          <textarea id="carrot-copy-text" readonly rows="6" class="w-full rounded-2xl bg-slate-50 border border-slate-200 p-3 text-[12px] text-slate-700 leading-relaxed focus:outline-none">${copyText}</textarea>
-
-          <div class="grid grid-cols-2 gap-2">
-            <button onclick="openApplianceDetail('${a.id}')" class="py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[13px] font-bold transition">
-              상세로 돌아가기
-            </button>
-            <button onclick="copyCarrotText()" class="py-2.5 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white text-[13px] font-bold flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95">
-              <i data-lucide="copy" class="w-4 h-4"></i> 판매 글 복사
-            </button>
-          </div>
-        </div>
-      `);
-    }
-
-    function copyCarrotText() {
-      const textarea = document.getElementById('carrot-copy-text');
-      if (!textarea) return;
-      textarea.select();
-      textarea.setSelectionRange(0, 99999);
       try {
-        document.execCommand('copy');
-        showToast('중고판매 글이 클립보드에 복사되었습니다!');
-      } catch (e) {
-        showToast('복사에 실패했습니다. 텍스트를 길게 눌러 복사해 주세요.');
+        const res = await fetch(`${API_URL}?mode=recent`);
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || "불러오기에 실패했습니다.");
+        }
+        const items = Array.isArray(data.items) ? data.items : [];
+        if (items.length === 0) {
+          container.innerHTML = `<div class="text-center py-8 text-xs text-gray-500">표시할 최신 리콜 정보가 없습니다.</div>`;
+          return;
+        }
+        container.innerHTML = items.map(renderRecallCard).join("");
+      } catch (err) {
+        container.innerHTML = `
+          <div class="bg-recallSoft border border-rose-200 rounded-2xl p-4 text-xs text-recallRed text-center">
+            ${esc(err.message)}
+          </div>
+        `;
       }
     }
 
-    function openEditAppliance(id) {
-      const a = state.ownedAppliances.find((item) => item.id === id);
-      if (!a) return;
-      let notifyKey = 'none';
-      if (a.notifyDays === 14) notifyKey = '14';
-      else if (a.notifyDays === 30) notifyKey = '30';
-      else if (a.notifyDays === 90) notifyKey = '90';
-      else if (a.notifyDays > 0) notifyKey = 'custom';
+    // OCR 라벨 인식 후보 추출 (인증번호, 영문+숫자 모델명 우선)
+    function extractOcrCandidates(text) {
+      const cleaned = text.replace(/\r/g, "\n");
+      const certMatches = cleaned.match(/[A-Z]{2,3}\s*\d{4,6}\s*[-–]?\s*\d{4,6}/gi) || [];
+      const modelMatches = cleaned.match(/\b[A-Z]{2,5}[-–]?\d{2,6}[A-Z0-9-]*\b/gi) || [];
 
-      openAddApplianceModal({
-        editId: a.id,
-        name: a.name,
-        model: a.model,
-        certNo: a.certNo === '미입력' ? '' : a.certNo,
-        buyDate: a.buyDate,
-        price: a.price,
-        buyPlace: a.buyPlace === '미입력' ? '' : a.buyPlace,
-        memo: a.memo,
-        receiptAttached: a.receiptAttached,
-        notifyKey,
-        notifyDays: a.notifyDays,
-        icon: a.icon,
-        color: a.color,
+      const unique = [];
+      const seen = new Set();
+      [...certMatches, ...modelMatches].forEach((raw) => {
+        const val = raw.replace(/\s+/g, "").replace("–", "-").toUpperCase();
+        if (val.length >= 4 && !seen.has(val)) {
+          seen.add(val);
+          unique.push(val);
+        }
       });
+      return unique.slice(0, 6);
     }
 
-    function deleteAppliance(id) {
-      state.ownedAppliances = state.ownedAppliances.filter((a) => a.id !== id);
-      saveState();
-      closeModal();
-      renderMyTab();
-      showToast('목록에서 삭제(폐기 완료)했습니다.');
-    }
+    // OCR 파일 선택 이벤트
+    document.getElementById("ocr-file-input").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
 
-    function openDisposalModal() {
-      openModal(`
-        <div class="space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="text-[17px] font-bold text-slate-900">폐가전 무상수거 안내</h3>
-            <button onclick="closeModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
-          </div>
-          <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-2 text-[12px] text-emerald-950 leading-relaxed">
-            <div class="font-bold text-[13px] text-emerald-800 flex items-center gap-1.5">
-              <i data-lucide="truck" class="w-4.5 h-4.5"></i> e순환거버넌스 (1599-0903)
-            </div>
-            <p>
-              • <strong>대형가전:</strong> 1개 이상 무료 방문 수거<br/>
-              • <strong>소형가전:</strong> 5개 이상 동시 배출 시 무료 방문 수거<br/>
-              • <strong>5개 미만:</strong> 가까운 주민센터·아파트 소형가전 수거함 배출
-            </p>
-          </div>
-          <a href="https://www.15990903.or.kr" target="_blank" rel="noopener" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center justify-center gap-1.5">
-            <i data-lucide="external-link" class="w-4 h-4"></i> 예약 안내 페이지 열기
-          </a>
-        </div>
-      `);
-    }
+      const statusBox = document.getElementById("ocr-status");
+      const statusText = document.getElementById("ocr-status-text");
+      const progressEl = document.getElementById("ocr-progress");
+      const candidatesEl = document.getElementById("ocr-candidates");
+      const searchInput = document.getElementById("search-input");
 
-    function openSettingsModal() {
-      openModal(`
-        <div class="space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="text-[17px] font-bold text-slate-900">설정</h3>
-            <button onclick="closeModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
-          </div>
+      statusBox.classList.remove("hidden");
+      candidatesEl.classList.add("hidden");
+      candidatesEl.innerHTML = "";
+      statusText.textContent = "라벨 텍스트 인식 중...";
+      progressEl.textContent = "0%";
 
-          <div class="bg-slate-50 rounded-2xl p-3.5 space-y-3">
-            <div class="flex items-center justify-between">
-              <div>
-                <div class="text-[13px] font-bold text-slate-800">리콜 매칭 알림</div>
-                <div class="text-[11px] text-slate-500">보유·찜 제품이 리콜 대상일 때 알림</div>
-              </div>
-              <button onclick="toggleSetting('recallAlert')" class="w-11 h-6 rounded-full relative transition ${state.settings.recallAlert ? 'bg-royal-500' : 'bg-slate-300'}">
-                <span class="block w-[18px] h-[18px] bg-white rounded-full shadow absolute top-[3px] transition-all ${state.settings.recallAlert ? 'right-[3px]' : 'left-[3px]'}"></span>
-              </button>
-            </div>
-            <div class="h-px bg-slate-200"></div>
-            <div class="flex items-center justify-between">
-              <div>
-                <div class="text-[13px] font-bold text-slate-800">소모품·세척 알림</div>
-                <div class="text-[11px] text-slate-500">설정한 주기마다 관리일 알림</div>
-              </div>
-              <button onclick="toggleSetting('careAlert')" class="w-11 h-6 rounded-full relative transition ${state.settings.careAlert ? 'bg-royal-500' : 'bg-slate-300'}">
-                <span class="block w-[18px] h-[18px] bg-white rounded-full shadow absolute top-[3px] transition-all ${state.settings.careAlert ? 'right-[3px]' : 'left-[3px]'}"></span>
-              </button>
-            </div>
-          </div>
-
-          <div class="space-y-2">
-            <button onclick="resetAllData()" class="w-full py-2.5 rounded-2xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-700 text-[13px] font-bold transition">
-              샘플 데이터 초기화
-            </button>
-          </div>
-
-          <div class="text-[11px] text-slate-500 bg-amber-50 border border-amber-100 rounded-2xl p-3 leading-relaxed">
-            <strong>데이터 출처:</strong> 제품안전정보센터(Safety Korea), 소비자24<br/>
-            ※ 본 프로토타입의 인증·리콜 정보는 테스트용 가상 데이터이며, 실제 구매 전에는 공식 사이트 원문을 확인해 주세요.
-          </div>
-        </div>
-      `);
-    }
-
-    function toggleSetting(key) {
-      state.settings[key] = !state.settings[key];
-      saveState();
-      openSettingsModal();
-      showToast(state.settings[key] ? '알림을 켰습니다.' : '알림을 껐습니다.');
-    }
-
-    function resetAllData() {
-      state = createInitialState();
-      saveState();
-      closeModal();
-      closeKcResult();
-      renderRecallChips();
-      renderRecallList();
-      renderMyTab();
-      showToast('샘플 데이터가 초기화되었습니다.');
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
       try {
-        updateSummaries();
-        renderRecallChips();
-        renderRecallList();
-        renderMyTab();
-        if (window.lucide && typeof window.lucide.createIcons === 'function') {
-          lucide.createIcons();
+        const result = await Tesseract.recognize(file, "kor+eng", {
+          logger: (m) => {
+            if (m.status === "recognizing text" && typeof m.progress === "number") {
+              progressEl.textContent = `${Math.round(m.progress * 100)}%`;
+            }
+          },
+        });
+
+        const rawText = (result?.data?.text || "").trim();
+        const candidates = extractOcrCandidates(rawText);
+
+        if (candidates.length > 0) {
+          const best = candidates[0];
+          searchInput.value = best;
+          statusText.textContent = `인식 완료: '${best}' (오인식 시 입력창에서 수정 후 재조회)`;
+          progressEl.textContent = "100%";
+
+          if (candidates.length > 1) {
+            candidatesEl.classList.remove("hidden");
+            candidatesEl.innerHTML = candidates
+              .map((c) => `
+                <button
+                  type="button"
+                  data-candidate="${esc(c)}"
+                  class="px-2 py-1 rounded-lg bg-emeraldSoft text-emeraldDark border border-emerald-200 text-[11px] font-semibold"
+                >${esc(c)}</button>
+              `)
+              .join("");
+
+            candidatesEl.querySelectorAll("button").forEach((btn) => {
+              btn.addEventListener("click", () => {
+                const val = btn.dataset.candidate;
+                searchInput.value = val;
+                performSearch(val);
+              });
+            });
+          }
+
+          performSearch(best);
+        } else {
+          const fallback = rawText.split(/\n/).map((l) => l.trim()).find((l) => l.length >= 2) || "";
+          searchInput.value = fallback;
+          statusText.textContent = "인증번호/모델명을 명확히 찾지 못했습니다. 위 입력창을 수정해 조회해 주세요.";
+          progressEl.textContent = "완료";
         }
       } catch (err) {
-        console.error('Initialization error:', err);
+        statusText.textContent = `OCR 인식 실패: ${err.message}`;
+        progressEl.textContent = "";
+      } finally {
+        e.target.value = "";
       }
     });
+
+    // 검색 실행 이벤트
+    document.getElementById("search-btn").addEventListener("click", () => {
+      performSearch(document.getElementById("search-input").value);
+    });
+    document.getElementById("search-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        performSearch(e.target.value);
+      }
+    });
+    document.getElementById("refresh-recent-btn").addEventListener("click", loadRecentRecalls);
+
+    // 내 가전 관리 (localStorage)
+    function loadMyItems() {
+      try {
+        return JSON.parse(localStorage.getItem(MY_STORAGE_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveMyItems(items) {
+      localStorage.setItem(MY_STORAGE_KEY, JSON.stringify(items));
+    }
+
+    function renderMyItems() {
+      const container = document.getElementById("my-list");
+      const items = loadMyItems();
+      if (items.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 text-xs text-gray-500 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+            등록된 가전이 없습니다. 자주 확인하는 제품을 등록해 두세요.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = items.map((item, idx) => `
+        <div class="bg-white border border-emerald-100 rounded-2xl p-3.5 flex items-center justify-between gap-2 shadow-sm">
+          <button type="button" data-query="${esc(item.query)}" class="my-check-btn text-left flex-1 min-w-0">
+            <p class="text-sm font-bold text-gray-900 truncate">${esc(item.name)}</p>
+            <p class="text-xs text-emeraldDark font-medium truncate">${esc(item.query)}</p>
+          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              data-query="${esc(item.query)}"
+              class="my-check-btn text-[11px] font-semibold bg-emeraldSoft text-emeraldDark px-2.5 py-1.5 rounded-lg"
+            >
+              조회
+            </button>
+            <button
+              type="button"
+              data-index="${idx}"
+              class="my-del-btn text-[11px] font-medium text-gray-400 hover:text-recallRed px-2 py-1.5"
+            >
+              삭제
+            </button>
+          </div>
+        </div>
+      `).join("");
+
+      container.querySelectorAll(".my-check-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const q = btn.dataset.query;
+          document.getElementById("search-input").value = q;
+          switchTab("search");
+          performSearch(q);
+        });
+      });
+
+      container.querySelectorAll(".my-del-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.dataset.index);
+          const list = loadMyItems();
+          list.splice(idx, 1);
+          saveMyItems(list);
+          renderMyItems();
+        });
+      });
+    }
+
+    document.getElementById("my-add-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const nameEl = document.getElementById("my-name-input");
+      const queryEl = document.getElementById("my-query-input");
+      const name = nameEl.value.trim();
+      const query = queryEl.value.trim();
+      if (!name || !query) return;
+
+      const list = loadMyItems();
+      list.unshift({ name, query });
+      saveMyItems(list);
+      nameEl.value = "";
+      queryEl.value = "";
+      renderMyItems();
+    });
+
+    // 탭 전환
+    let recentLoaded = false;
+    function switchTab(target) {
+      ["search", "recent", "my"].forEach((name) => {
+        document.getElementById(`tab-${name}`).classList.toggle("hidden", name !== target);
+      });
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        const active = btn.dataset.tab === target;
+        btn.classList.toggle("text-emeraldDark", active);
+        btn.classList.toggle("font-bold", active);
+        btn.classList.toggle("text-gray-400", !active);
+        btn.classList.toggle("font-medium", !active);
+      });
+
+      if (target === "recent" && !recentLoaded) {
+        recentLoaded = true;
+        loadRecentRecalls();
+      }
+      if (target === "my") {
+        renderMyItems();
+      }
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    // 초기 렌더링
+    renderMyItems();
   </script>
 </body>
 </html>
