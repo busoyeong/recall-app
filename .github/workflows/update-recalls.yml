@@ -24,13 +24,16 @@ jobs:
         env:
           SAFETY_KOREA_KEY: ${{ secrets.SAFETY_KOREA_KEY }}
         run: |
-          echo "=== curl 테스트 시작 ==="
-          curl -v -H "AuthKey: ${SAFETY_KOREA_KEY:-1754ced6-6fca-4848-aa50-d572125348ed}" \
-            -H "User-Agent: Mozilla/5.0" \
-            "https://www.safetykorea.kr/openapi/api/recall/recallList.json?page=1&pageSize=10" \
-            --max-time 15 | head -c 1000
+          KEY="${SAFETY_KOREA_KEY:-1754ced6-6fca-4848-aa50-d572125348ed}"
+          echo "=== 1. 파라미터 없음 ==="
+          curl -s -H "AuthKey: $KEY" "https://www.safetykorea.kr/openapi/api/recall/recallList.json" | head -c 300
           echo ""
-          echo "=== curl 테스트 끝 ==="
+          echo "=== 2. conditionKey=recallProductName ==="
+          curl -s -H "AuthKey: $KEY" "https://www.safetykorea.kr/openapi/api/recall/recallList.json?conditionKey=recallProductName&conditionValue=%EC%A0%84%EA%B8%B0" | head -c 300
+          echo ""
+          echo "=== 3. conditionKey=certNum ==="
+          curl -s -H "AuthKey: $KEY" "https://www.safetykorea.kr/openapi/api/recall/recallList.json?conditionKey=certNum&conditionValue=HH072173-25007" | head -c 300
+          echo ""
 
       - name: 변경 사항 저장 (recalls-db.json)
         run: |
